@@ -1,6 +1,8 @@
 {
   "compilerOptions": {
-    "baseUrl": "."
+    "paths": {
+      "*": ["./*"]
+    }
   },
-  "exclude": ["dist", "node_modules"]
+  "exclude": ["dist", ".deploy", ".astro", "archive", "node_modules"]
 }

@@ -113,6 +113,8 @@ const heroTags = [
         })}
         data-hours={JSON.stringify(library.hours || library.openingTimes || null)}
         data-permanently-closed={library.permanentlyClosed ? 'true' : undefined}
+        data-temporarily-closed={library.isTemporarilyClosed ? 'true' : undefined}
+        data-special-hours={library.rawSpecialHours || undefined}
         hidden={library.permanentlyClosed ? true : undefined}
       >
         <div class="library-result-header">

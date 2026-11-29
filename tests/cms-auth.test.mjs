@@ -11,7 +11,11 @@ import {
   resolveUserPermissions,
   isGssAllowed,
   validateEntrySave,
-  filterCollectionsForPermissions
+  filterCollectionsForPermissions,
+  computeEditorAuditId,
+  formatEditorCommitAuthor,
+  obscureIdentityUser,
+  isLocalDevelopmentHost
 } from '../src/lib/cms/cmsAuthHelpers.mjs'
 import { handler as validateHandler } from '../netlify/functions/identity-validate.mjs'
 import { handler as signupHandler } from '../netlify/functions/identity-signup.mjs'
@@ -26,9 +30,14 @@ test('domain permissions CSV loads and parses domain, GSS codes, and editorial r
     'Has comprehensive coverage of UK library services and national bodies'
   )
 
-  // Core admin & national sector organisations (ACE, British Library, Libraries Connected, SLIC, etc.)
+  // Core admin (Libraries Hacked)
+  const adminRule = rules.find((r) => r.domains.includes('librarieshacked.org'))
+  assert.ok(adminRule, 'Has rule for librarieshacked.org')
+  assert.equal(adminRule.role, 'admin', 'librarieshacked.org must have admin role')
+  assert.deepEqual(adminRule.gssCodes, ['*'], 'librarieshacked.org must have wildcard GSS access')
+
+  // National sector organisations & editorial team (ACE, British Library, Libraries Connected, SLIC, etc.)
   const generalEditorDomains = [
-    'librarieshacked.org',
     'librarycommons.org.uk',
     'artscouncil.org.uk',
     'bl.uk',
@@ -53,15 +62,18 @@ test('domain permissions CSV loads and parses domain, GSS codes, and editorial r
 test('parsing supports semicolon-delimited multiple domains and multiple GSS codes', () => {
   const sampleCsv = `domain,gss_codes,role,notes
 council.gov.uk;libraries.council.gov.uk,E08000001;E08000002,service-editor,Joint authority service
-admin.org,*,general-editor,Super admin
+admin.org,*,admin,Super admin
+national.org,*,general-editor,National body
 `
   const rules = parseDomainPermissions(sampleCsv)
-  assert.equal(rules.length, 2)
+  assert.equal(rules.length, 3)
   assert.deepEqual(rules[0].domains, ['council.gov.uk', 'libraries.council.gov.uk'])
   assert.deepEqual(rules[0].gssCodes, ['E08000001', 'E08000002'])
   assert.equal(rules[0].role, 'service-editor')
-  assert.equal(rules[1].role, 'general-editor')
+  assert.equal(rules[1].role, 'admin')
   assert.deepEqual(rules[1].gssCodes, ['*'])
+  assert.equal(rules[2].role, 'general-editor')
+  assert.deepEqual(rules[2].gssCodes, ['*'])
 })
 
 test('extractDomainFromEmail normalises and extracts domain parts', () => {
@@ -205,11 +217,12 @@ test('validateEntrySave allows matching GSS records and blocks unauthorized cros
     validateEntrySave({ title: 'New page' }, 'pages', serviceUser)
   }, /Permission denied.*only permitted to edit library directory records/)
 
-  // General editor can save both
+  // General editor can save libraries and pages, but NOT Site Settings
   const generalUser = {
     allowed: true,
     email: 'lead@librarycommons.org.uk',
     role: 'general-editor',
+    isAdmin: false,
     isGeneralEditor: true,
     gssCodes: ['*']
   }
@@ -218,12 +231,27 @@ test('validateEntrySave allows matching GSS records and blocks unauthorized cros
     validateEntrySave(birminghamLibrary, 'libraries', generalUser)
     validateEntrySave({ title: 'New page' }, 'pages', generalUser)
   })
+  assert.throws(() => {
+    validateEntrySave({ site: { title: 'Test' } }, 'settings', generalUser)
+  }, /Only administrators can edit Site Settings/)
+
+  // Admin can also save Site Settings
+  const adminUser = {
+    allowed: true,
+    email: 'dave@librarieshacked.org',
+    role: 'admin',
+    isAdmin: true,
+    isGeneralEditor: true,
+    gssCodes: ['*']
+  }
+  assert.doesNotThrow(() => {
+    validateEntrySave({ site: { title: 'Test' } }, 'settings', adminUser)
+  })
 })
 
-test('filterCollectionsForPermissions restricts service editors to libraries and authorities', () => {
+test('filterCollectionsForPermissions scopes service editors, general editors, and admins', () => {
   const allCollections = [
     { name: 'settings' },
-    { name: 'homepage' },
     { name: 'pages' },
     { name: 'libraries--manchester' },
     { name: 'libraries--unassigned' },
@@ -236,6 +264,7 @@ test('filterCollectionsForPermissions restricts service editors to libraries and
       allowed: true,
       role: 'service-editor',
       gssCodes: ['E08000003'],
+      isAdmin: false,
       isGeneralEditor: false
     },
     [{ id: 'manchester', name: 'Manchester', code: 'E08000003' }]
@@ -248,9 +277,21 @@ test('filterCollectionsForPermissions restricts service editors to libraries and
   const generalFiltered = filterCollectionsForPermissions(allCollections, {
     allowed: true,
     role: 'general-editor',
+    isAdmin: false,
     isGeneralEditor: true
   })
-  assert.equal(generalFiltered.length, allCollections.length)
+  assert.deepEqual(
+    generalFiltered.map((c) => c.name),
+    ['pages', 'libraries--manchester', 'libraries--unassigned', 'authorities']
+  )
+
+  const adminFiltered = filterCollectionsForPermissions(allCollections, {
+    allowed: true,
+    role: 'admin',
+    isAdmin: true,
+    isGeneralEditor: true
+  })
+  assert.equal(adminFiltered.length, allCollections.length)
 })
 
 test('Netlify Identity validate function accepts pre-authorised domain and rejects unknown domains', async () => {
@@ -334,4 +375,60 @@ test('admin index gates login reload on unauthenticated init to avoid infinite r
     adminHtml.includes("netlifyIdentity.on('logout'"),
     'Registers logout listener on netlifyIdentity'
   )
+})
+
+test('every domain in domain-permissions.csv is valid DNS syntax and maps to known authorities', () => {
+  const csvContent = readFileSync('src/data/auth/domain-permissions.csv', 'utf8')
+  const rules = parseDomainPermissions(csvContent)
+  const authorities = JSON.parse(
+    readFileSync('src/data/cms-lookups/authorities.json', 'utf8')
+  ).items
+  const knownCodes = new Set(authorities.map((item) => item.code))
+
+  for (const rule of rules) {
+    for (const domain of rule.domains) {
+      assert.match(domain, /^[a-z0-9-]+(\.[a-z0-9-]+)+$/, `Valid domain syntax: ${domain}`)
+    }
+    for (const code of rule.gssCodes) {
+      assert.ok(code === '*' || knownCodes.has(code), `Known authority GSS code: ${code}`)
+    }
+  }
+  const calderdale = resolveUserPermissions('staff@calderdale.gov.uk', rules)
+  assert.equal(calderdale.allowed, true)
+  assert.deepEqual(calderdale.gssCodes, ['E08000033'])
+})
+
+test('obscureIdentityUser hides personal names and work emails while preserving audit IDs and JWT access', async () => {
+  const rawUser = {
+    id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+    email: 'jane.smith@manchester.gov.uk',
+    user_metadata: {
+      full_name: 'Jane Smith',
+      avatar_url: 'https://example.com/jane.jpg'
+    },
+    jwt: async () => 'signed-jwt-token'
+  }
+
+  const auditId = computeEditorAuditId(rawUser)
+  assert.match(auditId, /^[0-9a-f]{8}$/)
+
+  const author = formatEditorCommitAuthor(rawUser)
+  assert.equal(author.name, `LibraryCommons Editor (manchester.gov.uk #${auditId})`)
+  assert.equal(author.email, `editor+${auditId}@noreply.librarycommons.org.uk`)
+  assert.doesNotMatch(author.name, /jane|smith/i)
+  assert.doesNotMatch(author.email, /jane|smith|manchester\.gov\.uk/i)
+
+  const obscured = obscureIdentityUser(rawUser)
+  assert.equal(obscured.email, author.email)
+  assert.equal(obscured.user_metadata.full_name, author.name)
+  assert.equal(obscured.user_metadata.avatar_url, '')
+  assert.equal(await obscured.jwt(), 'signed-jwt-token')
+
+  const signupRes = await signupHandler({ body: JSON.stringify({ user: rawUser }) })
+  const signupMeta = JSON.parse(signupRes.body).app_metadata
+  assert.equal(signupMeta.audit_id, auditId)
+
+  assert.equal(isLocalDevelopmentHost('127.0.0.1'), true)
+  assert.equal(isLocalDevelopmentHost('localhost'), true)
+  assert.equal(isLocalDevelopmentHost('edit.librarycommons.org.uk'), false)
 })

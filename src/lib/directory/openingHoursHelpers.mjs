@@ -2,6 +2,8 @@
  * @fileoverview Opening hours normalization, 24-hour session parsing, and live UK opening status evaluation (Europe/London timezone).
  */
 
+import { evaluateSpecialHoursForDate } from './specialHoursHelpers.mjs'
+
 /**
  * Standard ordered day names for public timetable display.
  * @type {readonly ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']}
@@ -50,6 +52,14 @@ export function getUkDayAndTime(now = new Date()) {
   })
   const day = dayFormatter.format(now).toLowerCase()
 
+  const dateFormatter = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: 'Europe/London'
+  })
+  const dateString = dateFormatter.format(now)
+
   const timeFormatter = new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit',
     minute: '2-digit',
@@ -59,7 +69,7 @@ export function getUkDayAndTime(now = new Date()) {
   const timeParts = timeFormatter.format(now).split(':').map(Number)
   const minutes = timeParts[0] * 60 + timeParts[1]
 
-  return { day, minutes }
+  return { day, minutes, dateString }
 }
 
 /**
@@ -67,6 +77,7 @@ export function getUkDayAndTime(now = new Date()) {
  *
  * @param {object} openingTimes - Opening hours object keyed by day name.
  * @param {Date} [now=new Date()] - Reference date object.
+ * @param {{closed?: boolean, temporarilyClosed?: boolean, specialHours?: string}} [options={}] - Closure and dated special-hours overrides.
  * @returns {{
  *   isOpen: boolean,
  *   currentDay: string,
@@ -76,8 +87,46 @@ export function getUkDayAndTime(now = new Date()) {
  *   hasAnyHours: boolean
  * }} Live evaluation outcome.
  */
-export function getLiveOpeningStatus(openingTimes = {}, now = new Date()) {
-  const { day: currentDay, minutes: currentMinutes } = getUkDayAndTime(now)
+export function getLiveOpeningStatus(openingTimes = {}, now = new Date(), options = {}) {
+  const { day: currentDay, minutes: currentMinutes, dateString } = getUkDayAndTime(now)
+  const hasAnyHours = Object.values(openingTimes || {}).some((val) =>
+    Array.isArray(val?.timeFrames) ? val.timeFrames.length > 0 : false
+  )
+
+  if (options?.closed) {
+    return {
+      isOpen: false,
+      currentDay,
+      currentFrame: null,
+      nextTodayFrame: null,
+      statusText: 'Permanently closed',
+      hasAnyHours
+    }
+  }
+  if (options?.temporarilyClosed) {
+    return {
+      isOpen: false,
+      currentDay,
+      currentFrame: null,
+      nextTodayFrame: null,
+      statusText: 'Temporarily closed',
+      hasAnyHours
+    }
+  }
+
+  const specialStatus = evaluateSpecialHoursForDate(
+    options?.specialHours,
+    dateString,
+    currentMinutes
+  )
+  if (specialStatus) {
+    return {
+      ...specialStatus,
+      currentDay,
+      hasAnyHours
+    }
+  }
+
   const todayEntry = openingTimes[currentDay]
   const todayFrames = Array.isArray(todayEntry?.timeFrames) ? todayEntry.timeFrames : []
 
@@ -100,10 +149,6 @@ export function getLiveOpeningStatus(openingTimes = {}, now = new Date()) {
       nextTodayFrame = { frame, startMin }
     }
   }
-
-  const hasAnyHours = Object.values(openingTimes).some((val) =>
-    Array.isArray(val?.timeFrames) ? val.timeFrames.length > 0 : false
-  )
 
   let statusText = 'Closed now'
   if (currentFrame) {
@@ -128,11 +173,15 @@ export function getLiveOpeningStatus(openingTimes = {}, now = new Date()) {
  *
  * @param {object} hours - Opening hours dictionary.
  * @param {Date} [now=new Date()] - Reference date object.
+ * @param {{closed?: boolean, temporarilyClosed?: boolean, specialHours?: string}} [options={}] - Closure and dated special-hours overrides.
  * @returns {boolean} True if currently open.
  */
-export function isHoursOpenNow(hours = {}, now = new Date()) {
+export function isHoursOpenNow(hours = {}, now = new Date(), options = {}) {
+  if (options?.closed || options?.temporarilyClosed) return false
+  const { day, minutes, dateString } = getUkDayAndTime(now)
+  const specialStatus = evaluateSpecialHoursForDate(options?.specialHours, dateString, minutes)
+  if (specialStatus) return specialStatus.isOpen
   if (!hours || typeof hours !== 'object') return false
-  const { day, minutes } = getUkDayAndTime(now)
 
   // 1. Compact search index format: { monday: [['09:00', '17:00']] }
   const compactSlots = hours[day]
@@ -183,13 +232,28 @@ export function updateLibraryListStatus() {
   for (const item of document.querySelectorAll('[data-library-list] > li')) {
     const hoursData = item.dataset.hours
     const statusEl = item.querySelector('[data-open-status]')
-    if (!hoursData || !statusEl) continue
+    if (!statusEl) continue
+    if (item.dataset.permanentlyClosed === 'true') {
+      statusEl.classList.remove('is-open', 'is-closed')
+      statusEl.textContent = ''
+      continue
+    }
+    if (item.dataset.temporarilyClosed === 'true') {
+      statusEl.classList.remove('is-open')
+      statusEl.classList.add('is-closed')
+      statusEl.innerHTML =
+        '<span class="live-status-dot" aria-hidden="true"></span><span>Temporarily closed</span>'
+      continue
+    }
+    if (!hoursData) continue
 
     try {
       const hours = JSON.parse(hoursData)
       if (!hours || typeof hours !== 'object') continue
 
-      const open = isHoursOpenNow(hours, now)
+      const open = isHoursOpenNow(hours, now, {
+        specialHours: item.dataset.specialHours || ''
+      })
       const hasHours = hasRecordedHours(hours)
 
       if (open) {
@@ -223,14 +287,21 @@ export function updateOpeningHoursCards() {
 
     try {
       const openingTimes = JSON.parse(timesData)
+      const isClosed = card.dataset.closed === 'true'
+      const isTemporarilyClosed = card.dataset.temporarilyClosed === 'true'
       const { isOpen, currentDay, currentFrame, statusText } = getLiveOpeningStatus(
         openingTimes,
-        now
+        now,
+        {
+          closed: isClosed,
+          temporarilyClosed: isTemporarilyClosed,
+          specialHours: card.dataset.specialHours || ''
+        }
       )
 
-      // Highlight today's row in the table
+      // Highlight today's row in the table only when the library is actively operating
       for (const row of card.querySelectorAll('tbody tr')) {
-        if (row.dataset.day === currentDay) {
+        if (!isClosed && !isTemporarilyClosed && row.dataset.day === currentDay) {
           row.classList.add('is-today')
         } else {
           row.classList.remove('is-today')
@@ -372,12 +443,12 @@ export function parseSessionTimes(session) {
  * @returns {{dayOfWeek: number, currentMinutes: number, dateString: string, timeString: string}} Breakdown.
  */
 export function getUkNow(referenceDate = new Date()) {
-  const { day, minutes } = getUkDayAndTime(referenceDate)
+  const { day, minutes, dateString } = getUkDayAndTime(referenceDate)
   const dayOfWeek = weekDays.indexOf(day)
   return {
     dayOfWeek,
     currentMinutes: minutes,
-    dateString: referenceDate.toISOString().slice(0, 10),
+    dateString,
     timeString: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
   }
 }

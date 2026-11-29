@@ -23,17 +23,26 @@ const publicSitePath = (value) =>
     <link href={sitePath('/admin/config.yml')} type="text/yaml" rel="cms-config-url" />
     <title>{settings.site.title} {settings.ui.admin.title_suffix}</title>
     <!--noinspection JSUnresolvedLibraryURL-->
-    <script is:inline src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+    <script
+      is:inline
+      src="https://identity.netlify.com/v1/netlify-identity-widget.js"
+      onerror="var el=document.getElementById('cms-load-error');if(el){el.textContent='Netlify Identity failed to load. Check your network or firewall settings and reload.';el.hidden=false;}"
+    ></script>
   </head>
   <body>
     <nav class="cms-help-links" aria-label="Editor help">
       <span id="cms-user-badge" class="cms-user-badge" style="display: none;"></span>
-      <a href={sitePath('/admin/archive/')} target="_blank" rel="noopener">
+      <a class="cms-general-only" href={sitePath('/admin/archive/')} target="_blank" rel="noopener">
         Archive files
       </a>
-      <a href={sitePath('/admin/review/')}>Data review</a>
+      <a class="cms-general-only" href={sitePath('/admin/review/')}>
+        Data review
+      </a>
       <a href={publicSitePath('/editing-guide/')}>Editing guide</a>
       <a href={publicSitePath('/sitemap/')}>Site map</a>
+      <button id="cms-logout-button" class="cms-logout-button" type="button" hidden>
+        Log out
+      </button>
     </nav>
     <p id="cms-load-error" role="alert" hidden></p>
     <div id="cms-save-error" class="cms-save-error" role="alert" aria-live="assertive" hidden>
@@ -46,7 +55,12 @@ const publicSitePath = (value) =>
     <script is:inline>
       window.CMS_MANUAL_INIT = true
       window.CMS_IDENTITY_READY = window.netlifyIdentity
-        ? new Promise((resolve) => window.netlifyIdentity.on('init', resolve))
+        ? window.netlifyIdentity.currentUser()
+          ? Promise.resolve(window.netlifyIdentity.currentUser())
+          : Promise.race([
+              new Promise((resolve) => window.netlifyIdentity.on('init', resolve)),
+              new Promise((resolve) => setTimeout(resolve, 3000))
+            ])
         : Promise.resolve()
       if (window.netlifyIdentity) {
         window.netlifyIdentity.on('init', (user) => {
@@ -58,7 +72,13 @@ const publicSitePath = (value) =>
       }
     </script>
     <!--noinspection JSUnresolvedLibraryURL-->
-    <script is:inline src="https://unpkg.com/decap-cms@3.18.0/dist/decap-cms.js"></script>
+    <script
+      is:inline
+      src="https://unpkg.com/decap-cms@3.18.0/dist/decap-cms.js"
+      integrity="sha384-Vu0vdYOBhK+2KywHCtNZ9sCqpzkwx358AT6pCSg8om/clLoDzpWYF41jrtEk/WMM"
+      crossorigin="anonymous"
+      onerror="var el=document.getElementById('cms-load-error');if(el){el.textContent='Decap CMS failed to load from the content delivery network. Check your network connection and reload.';el.hidden=false;}"
+    ></script>
     <script src="../../scripts/cmsAdminClient.mjs"></script>
   </body>
 </html>

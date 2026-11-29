@@ -63,8 +63,8 @@ If you do not see the email within a few minutes, check your junk or spam folder
 
 ![The login window showing email and password fields](/uploads/community/cms-login-modal.png)
 
-When you log in, your editor role and authority scope appear in the editor help bar (for example,
-`your.name@council.gov.uk • Service Editor (E08000003)`).
+When you log in, your editor role, authority scope, and 8-character audit tag appear in the editor
+help bar (for example, `your.name@council.gov.uk • Service Editor (E08000003) • #a1b2c3d4`).
 
 Each library service has its own **Libraries — \[service name\]** collection. Service editors see the
 collection for their assigned service; general editors see all service collections and
@@ -85,20 +85,25 @@ to date.
 - **Library name and address:** Check the branch name, street address, and postcode.
 - **Contact details:** Keep phone numbers, enquiries email addresses, and official branch web pages
   current.
-- **Library authority:** Choose the name and GSS code together in the first field. Both are saved
-  automatically.
+- **Library authority:** Assigned automatically from the **Libraries — \[service name\]** collection
+  you opened, including both the council name and GSS code. To move a branch to a different service,
+  ask a maintainer.
 - **Facilities and services:** Search and choose services available at this branch. Each selection
   has a remove button. Separate Yes/No fields cover specific facilities and accessibility features.
 - **Accessibility:** Confirm step-free access, accessible toilets, and hearing loop availability.
 - **Year opened:** This is optional. Leave it blank if the year is unknown.
-- **Opening hours:** Add staffed and unstaffed time periods for each day of the week.
+- **Opening hours and weekly totals:** Add staffed and unstaffed time periods for each day of the
+  week, and update **Weekly staffed hours** / **Weekly total hours** when regular hours change.
+- **URL Slug:** Keep existing slugs unchanged. When adding a brand-new library branch, enter a
+  lowercase slug using letters, numbers, and single hyphens (for example, `central-library`).
 
 ### How to enter opening hours
 
 Use the separate **Opens** and **Closes** fields for each time period. The form saves the values in
 the directory's standard 24-hour format:
 
-- **Single period:** Enter `09:00` under **Opens** and `17:00` under **Closes**.
+- **Single period:** Enter `09:00` under **Opens** and `17:00` under **Closes** (single-digit hours
+  such as `9:00` are formatted automatically to `09:00`).
 - **Split hours:** Select **Add time period** and enter each session separately, for example
   `09:00`–`12:30` and `13:30`–`17:00`. You do not need to type commas.
 - **Closed or unknown days:** Leave the field blank.
@@ -139,9 +144,10 @@ To record a permanent closure:
 4. Select **Publish**.
 
 > **Temporary closures:** If a library is closed for refurbishment, repairs, or short-term
-> redevelopment, set **Status** to **Closed (temporary)** and leave **Year closed** blank. You can
-> add a short note in **Other opening-hours notes** under **Special hours** explaining the temporary
-> closure and any interim service arrangements.
+> redevelopment, set **Status** to **Closed (temporary)**, set **Temporary closure expected
+> reopening** if a reopening date is known, and leave **Year closed** blank. You can also add a
+> short note in **Other opening-hours notes** under **Special hours** explaining any interim service
+> arrangements.
 
 ## Update library authority details
 
@@ -167,17 +173,20 @@ When you select **Publish**:
    short while.
 
 Published changes are committed to the public GitHub repository. Git history records the changed
-files, date, and commit message, providing a record of what changed and when. The CMS does not add
-your Netlify Identity email address or user ID to content or commit messages. Keep personal
-information out of public records and comments. Public repository history may remain available even
-after an editor account is removed.
+files, date, and commit message, providing a record of what changed and when. Your personal name and
+work email address are obscured from public Git commit metadata: commits show only your verified
+organisation domain and an 8-character account audit tag (for example,
+`LibraryCommons Editor (council.gov.uk #a1b2c3d4)`), allowing maintainers to audit changes without
+exposing personal email addresses publicly. Keep personal information out of public records and
+notes. Public repository history remains available even after an editor account is removed.
 
 You can log back in at any time to make further updates.
 
 ## Wider editorial content
 
-A small number of team members have general editor access to update site-wide articles, case
-studies, grant announcements, and frequently asked questions.
+A small number of national sector and editorial team members have general editor access to update
+any library service, site-wide articles, case studies, grant announcements, and frequently asked
+questions. Core project administrators (`librarieshacked.org`) also manage **Site Settings**.
 
 If you have general editor permissions:
 
@@ -189,8 +198,9 @@ If you have general editor permissions:
 - Upload new files using the **Media Library**. To reuse a preserved image or document, expand
   **Choose a preserved archive file** in an image or file field. Archive files cannot be uploaded
   over or deleted in the editor.
-- For a Markdown link or resource URL, open **Archive files** above the editor. It opens in a
-  separate tab: search for a filename, copy its URL, then paste it into your entry.
+- For a Markdown link or resource URL, open **Archive files** in the floating help bar at the bottom
+  right of the editor. It opens in a separate tab: search for a filename, copy its URL, then paste
+  it into your entry.
 - Search within relation fields to choose linked pages, FAQs and resources. The CMS-wide search box
   is disabled.
 - After creating or renaming a resource or authority, wait for automated lookup regeneration and

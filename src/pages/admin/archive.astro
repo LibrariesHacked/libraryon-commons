@@ -11,7 +11,7 @@ const publicSiteURL = import.meta.env.PUBLIC_SITE_URL
   noindex
   publicSiteURL={publicSiteURL}
 >
-  <section class="shell archive-browser">
+  <section class="shell archive-browser" data-public-site-url={publicSiteURL || ''}>
     <h1>Preserved archive files</h1>
     <p>
       These files are read-only. Copy a URL into an image, download or Markdown link. Upload new
@@ -29,6 +29,9 @@ const publicSiteURL = import.meta.env.PUBLIC_SITE_URL
 
 <script>
   import { sitePath } from '../../lib/site/siteHelpers.mjs'
+  const browserSection = document.querySelector('.archive-browser')
+  const publicSiteOrigin =
+    browserSection?.getAttribute('data-public-site-url')?.replace(/\/+$/, '') || ''
   const status = document.getElementById('archive-status')
   const list = document.getElementById('archive-files')
   const search = document.getElementById('archive-search')
@@ -50,7 +53,7 @@ const publicSiteURL = import.meta.env.PUBLIC_SITE_URL
       for (const file of matches) {
         const item = document.createElement('li')
         const link = document.createElement('a')
-        link.href = sitePath(file.url)
+        link.href = publicSiteOrigin ? `${publicSiteOrigin}${file.url}` : sitePath(file.url)
         link.textContent = file.name
         link.target = '_blank'
         link.rel = 'noopener'

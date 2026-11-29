@@ -40,7 +40,13 @@ export function serializeHourSessions(rows) {
   const sessions = (Array.isArray(rows) ? rows : [])
     .map(({ open, close }) => `${String(open || '').trim()}-${String(close || '').trim()}`)
     .filter((session) => session !== '-')
-  return sessions.length ? sessions.join(',') : null
+  if (!sessions.length) return null
+  const joined = sessions.join(',')
+  try {
+    return openingHours(joined)
+  } catch {
+    return joined
+  }
 }
 
 /**
@@ -89,7 +95,7 @@ export function validateHoursControl(value) {
   return {
     error: {
       message:
-        'Use 09:00-17:00 or comma-separated sessions. Times must be in order, not overlap, and end after they start. Midnight closing is 24:00.'
+        'Enter 24-hour HH:MM opening and closing times for each period, such as 09:00 and 17:00. Periods must be in order, not overlap, and end after they start. Midnight closing is 24:00.'
     }
   }
 }

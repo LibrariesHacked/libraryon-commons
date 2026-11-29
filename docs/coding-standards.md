@@ -96,8 +96,12 @@ The `src/lib/` folder contains pure, framework-independent JavaScript modules (`
 
 ```text
 src/lib/
-├── cms/                      # CMS admin widgets and review worklist (runs on /admin/)
+├── cms/                      # CMS admin widgets, auth scoping, and review worklist
+│   ├── archiveMedia.mjs      # Read-only preserved archive selector for image/file fields
+│   ├── cmsAuthHelpers.mjs    # Domain permissions, GSS scopes, and obscured commit identity
 │   ├── cmsHelpers.mjs        # Decap CMS editor widgets (card, quote, video, hotspot)
+│   ├── directoryControls.mjs # Custom opening hours, special hours, facilities, and year controls
+│   ├── libraryCollections.mjs# Per-authority folder collection expansion and slug path checks
 │   └── reviewHelpers.mjs     # Directory review worklist and audit verification
 ├── content/                  # Editorial build-time pipeline (Remark, Cheerio, loaders)
 │   ├── activityHelpers.mjs   # Authority library activity data loader and advocacy summaries
@@ -114,6 +118,9 @@ src/lib/
 │   ├── directoryLoader.mjs   # Fast in-memory directory collection loader
 │   ├── directoryHelpers.mjs  # Graph assembly, breadcrumbs, parent authority linking
 │   ├── openingHoursHelpers.mjs # Opening hours normalization and live UK status
+│   ├── specialHoursHelpers.mjs # Google Business Profile special hours and date overrides
+│   ├── fineHelpers.mjs       # Overdue fine formatting without guessing missing values
+│   ├── recordFiles.mjs       # Deterministic nested directory JSON discovery
 │   ├── geoHelpers.mjs        # Haversine distance, navigation map links, GeoJSON
 │   ├── dataHelpers.mjs       # Postcode/UPRN formatting, address helpers, facility labels
 │   ├── schemaHelpers.mjs     # Table Schema validation and exception rules

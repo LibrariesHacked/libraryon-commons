@@ -225,7 +225,33 @@ test('daily hours are edited as separate sessions without comma entry', () => {
     '09:00-12:30,13:30-24:00'
   )
   assert.equal(serializeHourSessions([{ open: '', close: '' }]), null)
+  assert.equal(serializeHourSessions([{ open: '9:00', close: '17:00' }]), '09:00-17:00')
+  assert.equal(serializeHourSessions([{ open: '09.30', close: '17.00' }]), '09:30-17:00')
   assert.equal(validateHoursControl('09:00-12:30,13:30-24:00').error, false)
+})
+
+test('directory forms require names and enforce strict lowercase slugs', () => {
+  const libraryConfig = config.collections.find(({ name }) => name === 'libraries')
+  const authorityConfig = config.collections.find(({ name }) => name === 'authorities')
+  assert.equal(libraryConfig.fields.find(({ name }) => name === 'library_name').required, true)
+  assert.equal(authorityConfig.fields.find(({ name }) => name === 'local_authority').required, true)
+  assert.equal(
+    libraryConfig.fields.find(({ name }) => name === 'slug').pattern[0],
+    '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+  )
+  assert.throws(
+    () => prepareDirectoryEdit({ ...libraries[0], slug: 'Uppercase-Slug' }, 'libraries'),
+    /lowercase letters/
+  )
+  const singleDigitSpecial = serializeSpecialHoursDraft(
+    [{ date: '2026-12-26', isClosed: false, openTime: '9:00', closeTime: '13:00' }],
+    ''
+  )
+  assert.equal(validateSpecialHoursControl(singleDigitSpecial).error, false)
+  assert.equal(
+    JSON.parse(serializeSpecialHoursForSave(singleDigitSpecial)).specialHourPeriods[0].openTime,
+    '09:00'
+  )
 })
 
 test('adding a daily-hours period displays a new editable row', () => {

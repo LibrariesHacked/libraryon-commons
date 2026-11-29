@@ -1,7 +1,24 @@
 /** @fileoverview Google Business Profile-compatible special-hours periods and legacy notes. */
 
 const draftKey = '__librarycommonsSpecialHoursDraft'
-const timePattern = /^(?:[01]\d|2[0-4]):[0-5]\d$/
+
+/**
+ * Normalize a 24-hour time string (accepting single-digit hours like "9:00" or dot separators like "09.30")
+ * into canonical "HH:MM" format, or return null when invalid.
+ * @param {unknown} time - Candidate time string.
+ * @param {boolean} [closing=false] - Whether 24:00 is permitted as a midnight closing bound.
+ * @returns {string|null} Canonical HH:MM string or null.
+ */
+function normalizeSpecialTime(time, closing = false) {
+  if (typeof time !== 'string') return null
+  const match = time.trim().match(/^(\d{1,2})[:.](\d{2})$/)
+  if (!match) return null
+  const [, hour, minute] = match.map(Number)
+  if (hour > 24 || minute > 59 || (hour === 24 && minute !== 0) || (!closing && hour === 24)) {
+    return null
+  }
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+}
 
 /**
  * Read a date as a Google Business Profile date object.
@@ -140,20 +157,17 @@ export function validateSpecialHours(value) {
       intervals.push({ start: startDay * 1440, end: (startDay + 1) * 1440, closed: true })
       continue
     }
-    const validTime = (time, closing = false) =>
-      typeof time === 'string' &&
-      timePattern.test(time) &&
-      (!time.startsWith('24:') || time === '24:00') &&
-      (closing || time !== '24:00')
-    if (!validTime(period.openTime) || !validTime(period.closeTime, true)) {
+    const normalizedOpen = normalizeSpecialTime(period.openTime, false)
+    const normalizedClose = normalizeSpecialTime(period.closeTime, true)
+    if (!normalizedOpen || !normalizedClose) {
       return { error: { message: 'Enter opening and closing times in 24-hour HH:MM format.' } }
     }
     const minutes = (time) => {
       const [hour, minute] = time.split(':').map(Number)
       return hour * 60 + minute
     }
-    const start = startDay * 1440 + minutes(period.openTime)
-    const end = endDay * 1440 + minutes(period.closeTime)
+    const start = startDay * 1440 + minutes(normalizedOpen)
+    const end = endDay * 1440 + minutes(normalizedClose)
     if (end <= start || end - start >= 1440) {
       return { error: { message: 'Each special-hours period must last less than 24 hours.' } }
     }
@@ -189,8 +203,8 @@ export function serializeSpecialHoursForSave(value) {
       ? { isClosed: true }
       : {
           ...(endDate && endDate !== date ? { endDate: dateParts(endDate) } : {}),
-          openTime,
-          closeTime
+          openTime: normalizeSpecialTime(openTime, false),
+          closeTime: normalizeSpecialTime(closeTime, true)
         })
   }))
   return JSON.stringify({ specialHourPeriods, ...(notes ? { notes } : {}) })
@@ -236,4 +250,96 @@ export function formatSpecialHours(value) {
     return `${label}: ${sessions.join(', ')}`
   })
   return [notes, ...exceptions].filter(Boolean).join('\n')
+}
+
+/**
+ * Evaluate dated special-hours overrides for a specific UK calendar date and minute offset.
+ * Returns null when no dated override applies to `ukDateString`, allowing regular weekday hours to apply.
+ *
+ * @param {string|null|undefined} value - Stored special-hours value.
+ * @param {string} ukDateString - Current UK local date in YYYY-MM-DD format.
+ * @param {number} currentMinutes - Minutes from midnight in UK local time.
+ * @returns {{isOpen: boolean, currentFrame: object|null, nextTodayFrame: object|null, statusText: string}|null} Override status or null.
+ */
+export function evaluateSpecialHoursForDate(value, ukDateString, currentMinutes) {
+  if (!value || !ukDateString) return null
+  const { periods, invalid } = parseSpecialHours(value)
+  if (invalid || !periods.length) return null
+
+  const toMinutes = (time) => {
+    const normalized = normalizeSpecialTime(time, true)
+    if (!normalized) return null
+    const [hour, minute] = normalized.split(':').map(Number)
+    return hour * 60 + minute
+  }
+
+  for (const period of periods) {
+    if (
+      !period.isClosed &&
+      period.endDate === ukDateString &&
+      period.date &&
+      period.date !== ukDateString
+    ) {
+      const closeMin = toMinutes(period.closeTime)
+      const closeNormalized = normalizeSpecialTime(period.closeTime, true)
+      if (closeMin !== null && closeNormalized && currentMinutes < closeMin) {
+        return {
+          isOpen: true,
+          currentFrame: { startTime: '00:00', endTime: closeNormalized, type: 'Special hours' },
+          nextTodayFrame: null,
+          statusText: `Open now · Closes at ${closeNormalized}`
+        }
+      }
+    }
+  }
+
+  const todayPeriods = periods.filter((period) => period.date === ukDateString)
+  if (!todayPeriods.length) return null
+
+  if (todayPeriods.some((period) => period.isClosed)) {
+    return {
+      isOpen: false,
+      currentFrame: null,
+      nextTodayFrame: null,
+      statusText: 'Closed today (special hours)'
+    }
+  }
+
+  let currentFrame = null
+  let nextTodayFrame = null
+  for (const period of todayPeriods) {
+    const openNormalized = normalizeSpecialTime(period.openTime, false)
+    const closeNormalized = normalizeSpecialTime(period.closeTime, true)
+    if (!openNormalized || !closeNormalized) continue
+    const startMin = toMinutes(openNormalized)
+    const isOvernight = Boolean(period.endDate && period.endDate !== period.date)
+    const endMin = isOvernight ? 1440 : toMinutes(closeNormalized)
+    if (startMin === null || endMin === null) continue
+    const frame = {
+      startTime: openNormalized,
+      endTime: closeNormalized,
+      type: 'Special hours'
+    }
+    if (currentMinutes >= startMin && currentMinutes < endMin) {
+      currentFrame = frame
+      break
+    }
+    if (currentMinutes < startMin && (!nextTodayFrame || startMin < nextTodayFrame.startMin)) {
+      nextTodayFrame = { frame, startMin }
+    }
+  }
+
+  let statusText = 'Closed now'
+  if (currentFrame) {
+    statusText = `Open now · Closes at ${currentFrame.endTime}`
+  } else if (nextTodayFrame) {
+    statusText = `Closed now · Opens at ${nextTodayFrame.frame.startTime}`
+  }
+
+  return {
+    isOpen: Boolean(currentFrame),
+    currentFrame,
+    nextTodayFrame: nextTodayFrame?.frame || null,
+    statusText
+  }
 }

@@ -161,7 +161,15 @@ export function validateRecord(record, kind) {
       ? record?.['library_name'] || record?.['Library name']
       : record?.['local_authority'] || record?.['Local authority'])
   )
-  if (!schema || !hasCanonicalData || !record?.slug) throw new Error(`Invalid ${kind} record`)
+  if (!schema) throw new Error(`Invalid ${kind} record`)
+  if (!hasCanonicalData) {
+    throw new Error(
+      kind === 'libraries'
+        ? 'Invalid libraries record: Library name is required.'
+        : 'Invalid authorities record: Local authority name is required.'
+    )
+  }
+  if (!record?.slug) throw new Error(`Invalid ${kind} record: missing slug`)
   const allowedFields = new Set([
     ...metadataFields,
     ...schema.fields.flatMap((field) => [field.name, field.title].filter(Boolean)),
@@ -296,6 +304,15 @@ export function prepareDirectoryEdit(record, kind) {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)/g, '') || 'new-entry'
+    record.slug = cleanRecord.slug
+  }
+  if (
+    typeof cleanRecord.slug !== 'string' ||
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanRecord.slug)
+  ) {
+    throw new Error(
+      'URL Slug must use only lowercase letters, numbers, and single hyphens (for example, central-library).'
+    )
   }
   validateRecord(cleanRecord, kind)
 

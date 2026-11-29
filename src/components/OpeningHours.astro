@@ -17,6 +17,9 @@ const hasHours = hours.some((day) => day.frames.length)
 <section
   class="opening-hours-card"
   data-opening-times={JSON.stringify(library.openingTimes || {})}
+  data-closed={library.isClosed ? 'true' : undefined}
+  data-temporarily-closed={library.isTemporarilyClosed ? 'true' : undefined}
+  data-special-hours={library.rawSpecialHours || undefined}
   aria-labelledby="opening-hours-heading"
 >
   <div class="opening-hours-header">
@@ -24,11 +27,14 @@ const hasHours = hours.some((day) => day.frames.length)
       <Clock size={19} class="opening-hours-icon" aria-hidden="true" />
       <h2 id="opening-hours-heading">{copy.heading}</h2>
     </div>
-    {hasHours && (
-      <div class="live-status-pill" data-live-status-pill>
+    {(hasHours || library.isTemporarilyClosed) && !library.isClosed && (
+      <div
+        class={`live-status-pill${library.isTemporarilyClosed ? ' is-closed' : ''}`}
+        data-live-status-pill
+      >
         <span class="live-status-dot" aria-hidden="true"></span>
         <span class="live-status-text" data-live-status-text>
-          Checking hours...
+          {library.isTemporarilyClosed ? 'Temporarily closed' : 'Checking hours...'}
         </span>
       </div>
     )}

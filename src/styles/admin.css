@@ -177,6 +177,38 @@ body {
   cursor: pointer;
 }
 
+#cms-load-error button {
+  margin-left: 0.5rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  color: inherit;
+  background: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cms-logout-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #b91c1c;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cms-logout-button:hover,
+.cms-logout-button:focus-visible {
+  text-decoration: underline;
+}
+
+.cms-logout-button[hidden] {
+  display: none;
+}
+
+body.is-non-admin a[href='#/collections/settings'],
+body.is-service-editor .cms-general-only,
 body.is-service-editor a[href='#/collections/settings'],
 body.is-service-editor a[href='#/collections/homepage'],
 body.is-service-editor a[href='#/collections/pages'],

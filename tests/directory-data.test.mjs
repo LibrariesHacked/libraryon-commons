@@ -11,14 +11,7 @@ import {
   authorities as currentAuthorities
 } from '../src/lib/directory/directoryLoader.mjs'
 import assert from 'node:assert/strict'
-import {
-  readFileSync,
-  mkdtempSync,
-  mkdirSync,
-  writeFileSync,
-  rmSync,
-  existsSync
-} from 'node:fs'
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'

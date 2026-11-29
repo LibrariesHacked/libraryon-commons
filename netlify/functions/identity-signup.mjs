@@ -6,7 +6,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   parseDomainPermissions,
-  resolveUserPermissions
+  resolveUserPermissions,
+  computeEditorAuditId
 } from '../../src/lib/cms/cmsAuthHelpers.mjs'
 
 /**
@@ -40,7 +41,11 @@ export async function handler(event) {
     const payload = JSON.parse(event.body || '{}')
     const user = payload.user || {}
     const permissions = loadPermissions()
+    if (permissions.length === 0) {
+      throw new Error('Domain permissions list could not be loaded.')
+    }
     const resolved = resolveUserPermissions(user, permissions)
+    const auditId = computeEditorAuditId(user)
 
     const roles = resolved.role ? [resolved.role] : []
 
@@ -49,7 +54,8 @@ export async function handler(event) {
       body: JSON.stringify({
         app_metadata: {
           roles,
-          gss_codes: resolved.gssCodes
+          gss_codes: resolved.gssCodes,
+          audit_id: auditId
         }
       })
     }

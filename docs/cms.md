@@ -25,10 +25,14 @@ The left-hand menu groups content into collections:
 | Contributors               | Profiles, biographies and images                                              |
 | Organisations              | Organisation profiles                                                         |
 
-General editors can edit all these collections. Service editors can save library and authority
-records for their assigned local authorities. Libraries are grouped into a separate collection for
-each service, such as **Libraries — Manchester**. Service editors see only their assigned services;
-general editors see all services and **Libraries — Unassigned**.
+Administrators (`admin`, assigned to `librarieshacked.org`) can edit all collections, including
+**Site Settings**. General editors (`general-editor`, assigned to core editorial and national sector
+bodies) can edit all library authorities, all library branches (including **Libraries —
+Unassigned**), and all shared editorial collections, excluding **Site Settings**. Service editors
+(`service-editor`) can save library and authority records for their assigned local authorities.
+Libraries are grouped into a separate collection for each service, such as **Libraries —
+Manchester**. Service editors see only their assigned services; administrators and general editors
+see all services and **Libraries — Unassigned**.
 
 ## Saving and publishing
 
@@ -57,17 +61,23 @@ CSV removes its CMS access at that point.
 ### Netlify Git Gateway setting
 
 The role changes above are implemented in the repository. Separately, the deployed Netlify site
-must limit **Identity → Services → Git Gateway → Roles** to `general-editor` and `service-editor`.
-If the setting is blank, any signed-in Identity user may be able to use Git Gateway even when the
-CMS hides their collections. This allow-list is configured in the Netlify dashboard, so its current
-value cannot be confirmed from repository files.
+must limit **Identity → Services → Git Gateway → Roles** to `admin`, `general-editor`, and
+`service-editor`. If the setting is blank, any signed-in Identity user may be able to use Git
+Gateway even when the CMS hides their collections. This allow-list is configured in the Netlify
+dashboard, so its current value cannot be confirmed from repository files.
 
 ### Public Git history
 
 Published files and their Git history are public. Git history records changed files and content,
-timestamps, and commit messages, providing a record of what changed and when. The CMS does not add an
-editor's Netlify Identity email address or user ID to content or commit messages. Public history may
-remain available after an editor account is removed.
+timestamps, and commit messages, providing a record of what changed and when. To protect editor
+privacy while preserving accountability, `cmsAdminClient.mjs` obscures the signed-in Netlify
+Identity user's personal name and work email before Decap CMS constructs Git Gateway commits:
+commits are attributed to `LibraryCommons Editor (<domain> #<auditId>)` with email
+`editor+<auditId>@noreply.librarycommons.org.uk`. The 8-character `<auditId>` is derived from the
+account's Netlify Identity UUID (and recorded in `app_metadata.audit_id` by `identity-signup` and
+`identity-login`), allowing maintainers to trace an edit back to a verified account without exposing
+personal email addresses in public Git history. Public history remains available after an editor
+account is removed.
 
 The [editor guide](../src/content/pages/editing-guide.md) and
 [privacy policy](../src/content/pages/privacy.md) explain this to editors.
@@ -166,8 +176,9 @@ being available.
 
 ## Why some choices need a reload
 
-Resource and authority pickers use small generated lists of names and IDs. This is quicker than
-downloading every resource or authority record just to display a choice.
+Resource relation pickers and service-level library collection definitions use small generated lists
+of names and IDs (`src/data/cms-lookups/`). This is quicker than downloading hundreds of individual
+resource or authority files through the Git backend.
 
 After creating, renaming or deleting one of these entries, wait for the automated update to finish,
 then reload the CMS. An open editor can retain the previous list. Changes to an existing entry's

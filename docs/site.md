@@ -94,19 +94,19 @@ The repository is configured by default for `https://librarycommons.org.uk/` at 
 
 ### 4. Enable editor login
 
-1. In the Netlify site dashboard, enable **Identity** and set registration to **Invite only**.
-2. Under **Identity → Services**, enable **Git Gateway** for the linked GitHub repository and `main` branch. If Netlify asks for repository credentials or an access token, use the maintainer connection and follow the current Netlify prompts; do not put that credential in the repository.
-3. Under **Identity → Users**, invite one trusted test editor. They accept the email invitation and open <https://edit.librarycommons.org.uk/>. The CMS bundle redirects the subdomain root to Decap's `/admin/` page. Editors do not need a GitHub account.
+1. In the Netlify site dashboard, enable **Identity** and set registration to **Open**. Self-service sign-ups are gated automatically by the `identity-validate`, `identity-signup`, and `identity-login` Netlify Functions deployed from `netlify/functions/`, which reject any email domain not listed in [src/data/auth/domain-permissions.csv](../src/data/auth/domain-permissions.csv).
+2. Under **Identity → Services**, enable **Git Gateway** for the linked GitHub repository and `main` branch, and set **Git Gateway → Roles** to `admin, general-editor, service-editor` so accounts without an active role cannot write through Git Gateway. If Netlify asks for repository credentials or an access token, use the maintainer connection and follow the current Netlify prompts; do not put that credential in the repository.
+3. Open <https://edit.librarycommons.org.uk/> and register or sign in with an authorised domain email address to test. The CMS bundle redirects the subdomain root to Decap's `/admin/` page. Editors do not need a GitHub account.
 
 See Netlify's [Identity setup](https://docs.netlify.com/manage/security/secure-access-to-sites/identity/overview/) and [Git Gateway guide](https://docs.netlify.com/manage/security/secure-access-to-sites/git-gateway/).
 
-Netlify Identity provides invite emails and account login, not a passwordless magic link for every login. It does not provide a built-in allowlist for government email domains. Invitations are the access control for this setup; a domain rule can be added later if needed.
+Netlify Identity verifies control of the registrant's mailbox via a confirmation email, while `identity-validate` enforces the pre-authorised council and sector domain list in `domain-permissions.csv`. On sign-up and login, `identity-signup` and `identity-login` synchronize `app_metadata.roles`, `app_metadata.gss_codes`, and `app_metadata.audit_id` from the CSV.
 
-If Cloudflare proxy is enabled for `edit`, make sure any Cloudflare cache rule bypasses `/admin/*`, `/.netlify/identity/*`, and `/.netlify/git/*`. Do not require an interactive challenge on those paths; it can interrupt login and CMS API requests. Static CMS assets can remain proxied and cached. Test an editor login and draft submission after changing proxy or security rules.
+If Cloudflare proxy is enabled for `edit`, make sure any Cloudflare cache rule bypasses `/admin/*`, `/.netlify/identity/*`, `/.netlify/functions/*`, and `/.netlify/git/*`. Do not require an interactive challenge on those paths; it can interrupt login and CMS API requests. Static CMS assets can remain proxied and cached. Test an editor sign-up, login, and publish after changing proxy or security rules.
 
 ### Managing editors
 
-Add or remove editors in the Netlify site's **Identity → Users** list. Keep registration set to **Invite only** so an email address alone cannot create an editor account. An invitation proves control of that mailbox; it does not automatically verify which council the person represents. Netlify Identity roles can group editors, but Git Gateway currently gives an authenticated editor access to this repository rather than restricting them to one council's records.
+Pre-authorised council and sector domains are maintained in [src/data/auth/domain-permissions.csv](../src/data/auth/domain-permissions.csv); individual accounts can also be inspected or removed in **Identity → Users**. Removing a domain from `domain-permissions.csv` revokes its `roles` and `gss_codes` on next login and blocks saves immediately in the deployed CMS. Public Git commits obscure personal names and email addresses behind `<domain> #<audit_id>`; maintainers can match `audit_id` in **Identity → Users** (`app_metadata.audit_id`) when auditing changes.
 
 ### 5. Check the Setup
 

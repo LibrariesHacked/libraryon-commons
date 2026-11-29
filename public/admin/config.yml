@@ -1239,7 +1239,7 @@ collections:
       - name: local_authority
         label: Local authority
         widget: string
-        required: false
+        required: true
         hint: Name of the local authority responsible for the library service
       - name: local_authority_code
         label: Local authority code
@@ -1526,8 +1526,8 @@ collections:
         label: URL Slug
         widget: string
         pattern:
-          - ^[A-Za-z0-9][A-Za-z0-9-]*$
-          - Use letters, numbers and hyphens; keep existing slugs unchanged.
+          - ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          - Use lowercase letters, numbers and single hyphens; keep existing slugs unchanged.
       - name: id
         widget: hidden
         required: false
@@ -1639,7 +1639,7 @@ collections:
       - name: library_name
         label: Library name
         widget: string
-        required: false
+        required: true
         hint: Full public name by which the library branch or service point is known
       - name: library_code
         label: Library code
@@ -1840,7 +1840,7 @@ collections:
         label: Weekly staffed hours
         widget: number
         required: false
-        hint: Total number of staffed hours per regular week
+        hint: Total staffed hours in a regular week. Update this total when changing daily staffed hours.
         value_type: float
         min: 0
         max: 168
@@ -1848,7 +1848,7 @@ collections:
         label: Weekly total hours
         widget: number
         required: false
-        hint: Total number of open hours (staffed plus unstaffed) per regular week
+        hint: Total open hours (staffed plus unstaffed) in a regular week. Update when daily hours change.
         value_type: float
         min: 0
         max: 168
@@ -2064,8 +2064,8 @@ collections:
         label: URL Slug
         widget: string
         pattern:
-          - ^[A-Za-z0-9][A-Za-z0-9-]*$
-          - Use letters, numbers and hyphens; keep existing slugs unchanged.
+          - ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          - Use lowercase letters, numbers and single hyphens; keep existing slugs unchanged.
       - name: id
         widget: hidden
         required: false

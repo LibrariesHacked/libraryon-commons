@@ -23,8 +23,11 @@ export function registerHoursWidget(cms, { h, createClass, onValidationError }) 
       getInitialState() {
         return { rows: hourSessionRows(this.props.value) }
       },
-      /** Keep the editor in sync with CMS undo/redo and external value changes. */
+      /** Keep the editor in sync with CMS undo/redo and external value changes without rewriting active keystrokes. */
       componentWillReceiveProps(nextProps) {
+        if (Object.hasOwn(this, 'lastEmittedValue') && nextProps.value === this.lastEmittedValue) {
+          return
+        }
         if (
           serializeHourSessions(hourSessionRows(nextProps.value)) !==
           serializeHourSessions(hourSessionRows(this.props.value))
@@ -42,8 +45,10 @@ export function registerHoursWidget(cms, { h, createClass, onValidationError }) 
       render() {
         const rows = this.state.rows || hourSessionRows(this.props.value)
         const update = (nextRows) => {
+          const serialized = serializeHourSessions(nextRows)
+          this.lastEmittedValue = serialized
           this.setState({ rows: nextRows })
-          this.props.onChange(serializeHourSessions(nextRows))
+          this.props.onChange(serialized)
         }
         return h(
           'div',
@@ -74,6 +79,11 @@ export function registerHoursWidget(cms, { h, createClass, onValidationError }) 
                           rowIndex === index ? { ...item, [key]: event.currentTarget.value } : item
                         )
                         update(nextRows)
+                      },
+                      onBlur: () => {
+                        if (this.props.value) {
+                          this.setState({ rows: hourSessionRows(this.props.value) })
+                        }
                       }
                     })
                   )

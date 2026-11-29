@@ -42,9 +42,13 @@ test('split deployment publishes the public Pages site and a CMS-only Netlify bu
       (step) => step.run?.includes('NETLIFY_AUTH_TOKEN') && step.run.includes('netlify-cli@27.16.1')
     )
   )
-  const netlifyDeploy = workflow.jobs['deploy-netlify-admin'].steps.find(
-    (step) => step.name === 'Deploy CMS bundle'
+  const netlifyJobSteps = workflow.jobs['deploy-netlify-admin'].steps
+  assert.equal(
+    netlifyJobSteps[0].uses,
+    'actions/checkout@v4',
+    'deploy-netlify-admin must check out netlify/functions and domain-permissions.csv'
   )
+  const netlifyDeploy = netlifyJobSteps.find((step) => step.name === 'Deploy CMS bundle')
   assert.match(
     netlifyDeploy.run,
     /netlify-cli@27\.16\.1 deploy --no-build --dir=\.deploy\/netlify-admin/
@@ -55,14 +59,17 @@ test('split deployment publishes the public Pages site and a CMS-only Netlify bu
   assert.match(netlify, /ignore = "echo 'Netlify builds are handled by GitHub Actions' && exit 0"/)
 
   const pagesBuild = build.steps.find((step) => step.name === 'Build public GitHub Pages site')
-  assert.equal(pagesBuild.env.SITE_URL, "${{ vars.SITE_URL || 'https://librarycommons.org.uk/' }}")
-  assert.equal(pagesBuild.env.BASE_PATH, "${{ vars.BASE_PATH || '/' }}")
+  assert.equal(
+    pagesBuild.env.SITE_URL,
+    "${{ vars['SITE_URL'] || 'https://librarycommons.org.uk/' }}"
+  )
+  assert.equal(pagesBuild.env.BASE_PATH, "${{ vars['BASE_PATH'] || '/' }}")
   assert.equal(
     pagesBuild.env.CMS_URL,
-    "${{ vars.CMS_URL || 'https://edit.librarycommons.org.uk/' }}"
+    "${{ vars['CMS_URL'] || 'https://edit.librarycommons.org.uk/' }}"
   )
   const site = JSON.parse(read('../src/data/settings.json'))
   assert.equal(site.site.url, 'https://librarycommons.org.uk/')
   const cname = build.steps.find((step) => step.name === 'Add custom domain file')
-  assert.equal(cname.env.PAGES_DOMAIN, "${{ vars.PAGES_DOMAIN || 'librarycommons.org.uk' }}")
+  assert.equal(cname.env.PAGES_DOMAIN, "${{ vars['PAGES_DOMAIN'] || 'librarycommons.org.uk' }}")
 })

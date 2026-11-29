@@ -29,7 +29,20 @@ import authorities from '../src/data/cms-lookups/authorities.json' with { type: 
 
 const sourceConfig = parse(readFileSync('public/admin/config.yml', 'utf8'))
 const config = expandLibraryCollections(sourceConfig, authorities.items)
-const general = { allowed: true, isGeneralEditor: true, role: 'general-editor', gssCodes: ['*'] }
+const admin = {
+  allowed: true,
+  isAdmin: true,
+  isGeneralEditor: true,
+  role: 'admin',
+  gssCodes: ['*']
+}
+const general = {
+  allowed: true,
+  isAdmin: false,
+  isGeneralEditor: true,
+  role: 'general-editor',
+  gssCodes: ['*']
+}
 
 test('all libraries use native service folders, preserving the shared form and stock backend', () => {
   assert.equal(config.backend.name, 'git-gateway')
@@ -106,6 +119,15 @@ test('service and multi-service accounts only receive assigned native folders an
   assert.deepEqual(filterCollectionsForPermissions(config.collections, null, authorities.items), [])
   assert.equal(
     filterCollectionsForPermissions(config.collections, general, authorities.items).length,
+    config.collections.length - 1
+  )
+  assert.ok(
+    !filterCollectionsForPermissions(config.collections, general, authorities.items).some(
+      ({ name }) => name === 'settings'
+    )
+  )
+  assert.equal(
+    filterCollectionsForPermissions(config.collections, admin, authorities.items).length,
     config.collections.length
   )
   const record = { authority: allowed[0].id, local_authority_code: allowed[0].code }

@@ -10,7 +10,13 @@ import TagListSection from '../components/TagListSection.astro'
 import NewsList from '../components/NewsList.astro'
 import DirectoryLayout from '../layouts/DirectoryLayout.astro'
 import { libraries, facilityLabel } from '../lib/directory/directoryLoader.mjs'
-import { canonicalInternalPath, safeURL, settings, sitePath } from '../lib/site/siteHelpers.mjs'
+import {
+  canonicalInternalPath,
+  formatDate,
+  safeURL,
+  settings,
+  sitePath
+} from '../lib/site/siteHelpers.mjs'
 import { generateLibrarySchema } from '../lib/site/seoHelpers.mjs'
 import {
   getNewsForLibrary,
@@ -59,6 +65,13 @@ const librarySchema = generateLibrarySchema(library, authority, canonicalUrl)
 >
   {library.permanentlyClosed && (
     <p class="notice library-closed-notice">{copy.permanently_closed}</p>
+  )}
+  {!library.permanentlyClosed && library.isTemporarilyClosed && (
+    <p class="notice library-closed-notice">
+      This library is temporarily closed.
+      {library.temporaryClosedUntil &&
+        ` Expected reopening: ${formatDate(library.temporaryClosedUntil)}.`}
+    </p>
   )}
   <LibraryMap
     libraries={[library]}
@@ -162,7 +175,12 @@ const librarySchema = generateLibrarySchema(library, authority, canonicalUrl)
         <h2>{copy.nearby_libraries}</h2>
         <ul class="library-results" data-library-list>
           {nearby.map(({ library: other, miles }) => (
-            <li data-hours={JSON.stringify(other.hours || other.openingTimes || null)}>
+            <li
+              data-hours={JSON.stringify(other.hours || other.openingTimes || null)}
+              data-permanently-closed={other.isClosed ? 'true' : undefined}
+              data-temporarily-closed={other.isTemporarilyClosed ? 'true' : undefined}
+              data-special-hours={other.rawSpecialHours || undefined}
+            >
               <div class="library-result-header">
                 <h3>
                   <a href={sitePath(other.url)}>

@@ -40,16 +40,23 @@ The static site is hosted on GitHub Pages (with content management administratio
 
 ### 4. Editor accounts and publishing
 
-If you create an editor account, Netlify Identity processes your name, work email address, and
-account information to verify your email and manage sign-in. We use the email domain to assign an
-editor role and the library-service scope recorded in our permissions CSV. This information is for
-editing access; it is not included in public library records. Netlify's handling of account data is
-described in its [Privacy Policy](https://www.netlify.com/privacy/).
+If you register for an editor account, Netlify Identity processes your name, work email address, and
+account credentials to verify your mailbox and manage sign-in. Registration is restricted to
+pre-authorised library service, council, and sector email domains listed in our repository
+permissions CSV, which assigns your editor role and library-service scope. Your personal name and
+work email address are used for authentication and moderation only; they are not included in public
+library records. Netlify's handling of account data is described in its
+[Privacy Policy](https://www.netlify.com/privacy/).
 
 Publishing creates a public commit in the LibraryCommons GitHub repository. Git history records
-changed files and content, timestamps, and commit messages, providing a record of what changed and
-when. The CMS does not add your Netlify Identity email address or user ID to content or commit
-messages, and passwords are not stored in the repository. Public Git history may remain available
+changed files and content, timestamps, and commit messages, providing an open record of what changed
+and when. To protect editor privacy, the CMS obscures your personal name and work email address in
+public Git commit metadata, attributing edits instead to your verified organisation domain and a
+pseudonymous 8-character account audit tag (for example,
+`LibraryCommons Editor (council.gov.uk #a1b2c3d4)` with a `noreply.librarycommons.org.uk` address).
+Project maintainers can cross-reference that audit tag against Netlify Identity account records if
+needed for security or moderation, while keeping personal email addresses out of public repository
+history. Passwords are never stored in the repository, and public Git history remains available
 after an editor account is removed.
 
 If you have any concerns or questions contact [info@librarieshacked.org](mailto:info@librarieshacked.org)

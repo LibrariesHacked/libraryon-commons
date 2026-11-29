@@ -178,8 +178,9 @@ export class Library {
     this.services = services.length ? services : flat.services || []
     this.accessibility = accessibility.length ? accessibility : flat.accessibility || []
     this.openingTimes = Object.keys(openingTimes).length ? openingTimes : flat.openingTimes || {}
+    this.rawSpecialHours = flat.special_hours || flat['Special hours'] || ''
     this.openingTimesNotes = formatSpecialHours(
-      flat.special_hours || flat['Special hours'] || flat.openingTimesNotes || ''
+      this.rawSpecialHours || flat.openingTimesNotes || ''
     )
   }
 
@@ -193,6 +194,14 @@ export class Library {
       this.facilityOperated === 'Closed' ||
       this.facilityOperated === 'Facility Not Open'
     )
+  }
+
+  /**
+   * Whether the library is currently marked as temporarily closed.
+   * @type {boolean}
+   */
+  get isTemporarilyClosed() {
+    return this.facilityOperated === 'Temporary Closure'
   }
 
   /**

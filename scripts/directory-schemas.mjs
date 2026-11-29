@@ -39,6 +39,13 @@ export function updateDirectoryCms(root = new URL('../', import.meta.url)) {
         'authority'
       ].includes(field.name)
     )
+    const slugField = metadata.find((field) => field.name === 'slug')
+    if (slugField) {
+      slugField.pattern = [
+        '^[a-z0-9]+(?:-[a-z0-9]+)*$',
+        'Use lowercase letters, numbers and single hyphens; keep existing slugs unchanged.'
+      ]
+    }
     const relation = metadata.find((field) => field.name === 'authority')
     if (relation?.collection === 'authorities') {
       relation.search_fields = ['local_authority']
@@ -80,7 +87,7 @@ export function updateDirectoryCms(root = new URL('../', import.meta.url)) {
               : multilineFields.has(fieldName)
                 ? 'text'
                 : 'string',
-        required: false,
+        required: fieldName === title,
         hint: field.description
       }
       if (field.type === 'date') {
@@ -177,6 +184,10 @@ export function updateDirectoryCms(root = new URL('../', import.meta.url)) {
         online_catalogue_system: 'Catalogue or discovery software name.',
         ebook_supplier: 'Ebook provider, e.g. Bolinda or OverDrive.',
         audiobook_supplier: 'Audiobook provider, e.g. Bolinda or OverDrive.',
+        weekly_staffed_hours:
+          'Total staffed hours in a regular week. Update this total when changing daily staffed hours.',
+        weekly_total_hours:
+          'Total open hours (staffed plus unstaffed) in a regular week. Update when daily hours change.',
         emagazine_supplier: 'Digital magazine provider.',
         enewspaper_supplier: 'Digital newspaper provider.'
       }

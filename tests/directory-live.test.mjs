@@ -95,3 +95,50 @@ test('hasRecordedHours detects when any day has valid time frames', () => {
   assert.equal(hasRecordedHours({}), false)
   assert.equal(hasRecordedHours(null), false)
 })
+
+test('closed, temporarily closed, and dated special-hours overrides prevent false Open now badges', () => {
+  const openingTimes = {
+    wednesday: {
+      timeFrames: [{ startTime: '09:00', endTime: '17:00', type: 'Staffed' }]
+    }
+  }
+  const wednesdayOpen = new Date('2026-11-04T11:00:00Z')
+
+  const permClosed = getLiveOpeningStatus(openingTimes, wednesdayOpen, { closed: true })
+  assert.equal(permClosed.isOpen, false)
+  assert.equal(permClosed.statusText, 'Permanently closed')
+  assert.equal(isHoursOpenNow(openingTimes, wednesdayOpen, { closed: true }), false)
+
+  const tempClosed = getLiveOpeningStatus(openingTimes, wednesdayOpen, { temporarilyClosed: true })
+  assert.equal(tempClosed.isOpen, false)
+  assert.equal(tempClosed.statusText, 'Temporarily closed')
+  assert.equal(isHoursOpenNow(openingTimes, wednesdayOpen, { temporarilyClosed: true }), false)
+
+  const holidayClosedJson = JSON.stringify({
+    specialHourPeriods: [{ startDate: { year: 2026, month: 11, day: 4 }, isClosed: true }]
+  })
+  const holidayStatus = getLiveOpeningStatus(openingTimes, wednesdayOpen, {
+    specialHours: holidayClosedJson
+  })
+  assert.equal(holidayStatus.isOpen, false)
+  assert.equal(holidayStatus.statusText, 'Closed today (special hours)')
+  assert.equal(
+    isHoursOpenNow(openingTimes, wednesdayOpen, { specialHours: holidayClosedJson }),
+    false
+  )
+
+  const reducedSpecialJson = JSON.stringify({
+    specialHourPeriods: [
+      {
+        startDate: { year: 2026, month: 11, day: 4 },
+        openTime: '12:00',
+        closeTime: '15:00'
+      }
+    ]
+  })
+  const beforeSpecial = getLiveOpeningStatus(openingTimes, wednesdayOpen, {
+    specialHours: reducedSpecialJson
+  })
+  assert.equal(beforeSpecial.isOpen, false)
+  assert.equal(beforeSpecial.statusText, 'Closed now · Opens at 12:00')
+})

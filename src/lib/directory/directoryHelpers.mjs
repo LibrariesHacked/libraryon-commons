@@ -112,7 +112,10 @@ export function createDirectory(
         .map((item) => (typeof item === 'string' ? item : item?.service))
         .filter(Boolean),
       accessibility: library.accessibility || [],
-      hours: compactOpeningHours(library.openingTimes),
+      hours:
+        library.isClosed || library.isTemporarilyClosed
+          ? null
+          : compactOpeningHours(library.openingTimes),
       closed: Boolean(
         library.permanentlyClosed ||
         library.facilityOperated === 'Closed' ||

@@ -50,6 +50,9 @@ export async function handler(event) {
     }
 
     const permissions = loadPermissions()
+    if (permissions.length === 0) {
+      throw new Error('Domain permissions list could not be loaded.')
+    }
     const resolved = resolveUserPermissions(email, permissions)
 
     if (!resolved.allowed) {

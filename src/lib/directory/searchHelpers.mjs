@@ -177,12 +177,16 @@ export function isLibraryOpenAt(record, now = new Date()) {
     !record ||
     record.closed ||
     record.permanentlyClosed ||
+    record.isTemporarilyClosed ||
     record.facilityOperated === 'Closed' ||
-    record.facilityOperated === 'Facility Not Open'
+    record.facilityOperated === 'Facility Not Open' ||
+    record.facilityOperated === 'Temporary Closure'
   ) {
     return false
   }
-  return isHoursOpenNow(record.hours || record.openingTimes, now)
+  return isHoursOpenNow(record.hours || record.openingTimes, now, {
+    specialHours: record.rawSpecialHours || record.special_hours || ''
+  })
 }
 
 /**
