@@ -2,32 +2,14 @@
  * @fileoverview Netlify Identity validate hook: checks registrant's email domain against authorised repository list.
  */
 
-import fs from 'node:fs'
-import path from 'node:path'
 import {
   parseDomainPermissions,
   resolveUserPermissions,
   extractDomainFromEmail
 } from '../../src/lib/cms/cmsAuthHelpers.mjs'
+import { domainPermissionsCsv } from '../../src/data/auth/domainPermissionsCsv.mjs'
 
-/**
- * Load and parse domain permissions from repository CSV.
- * @returns {Array<object>} Parsed permission rules.
- */
-function loadPermissions() {
-  const candidates = [
-    new URL('../../src/data/auth/domain-permissions.csv', import.meta.url),
-    path.resolve(process.cwd(), 'src/data/auth/domain-permissions.csv')
-  ]
-  for (const candidate of candidates) {
-    try {
-      if (fs.existsSync(candidate)) {
-        return parseDomainPermissions(fs.readFileSync(candidate, 'utf8'))
-      }
-    } catch {}
-  }
-  return []
-}
+const permissions = parseDomainPermissions(domainPermissionsCsv)
 
 /**
  * Handle Netlify Identity registration validation.
@@ -49,7 +31,6 @@ export async function handler(event) {
       }
     }
 
-    const permissions = loadPermissions()
     if (permissions.length === 0) {
       throw new Error('Domain permissions list could not be loaded.')
     }
