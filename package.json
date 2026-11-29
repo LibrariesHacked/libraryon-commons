@@ -13,6 +13,8 @@
     "package:netlify-admin": "node scripts/package-netlify-admin.mjs",
     "cms:lookups": "node scripts/cms-lookups.mjs",
     "cms:lookups:check": "node scripts/cms-lookups.mjs --check",
+    "auth:permissions": "node scripts/sync-auth-permissions.mjs",
+    "auth:permissions:check": "node scripts/sync-auth-permissions.mjs --check",
     "test": "node --test",
     "sync:news": "node scripts/sync-news.mjs",
     "sync:activity": "node scripts/sync-activity.mjs",

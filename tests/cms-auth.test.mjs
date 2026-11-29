@@ -398,6 +398,16 @@ test('every domain in domain-permissions.csv is valid DNS syntax and maps to kno
   assert.deepEqual(calderdale.gssCodes, ['E08000033'])
 })
 
+test('generated permissions module matches domain-permissions.csv and Identity functions avoid fs and import.meta', async () => {
+  const { syncAuthPermissionsModule } = await import('../scripts/sync-auth-permissions.mjs')
+  assert.equal(syncAuthPermissionsModule({ check: true }), false)
+  for (const name of ['validate', 'signup', 'login']) {
+    const source = readFileSync(`netlify/functions/identity-${name}.mjs`, 'utf8')
+    assert.doesNotMatch(source, /import\.meta|node:fs|process\.cwd/)
+    assert.match(source, /domainPermissionsCsv\.mjs/)
+  }
+})
+
 test('obscureIdentityUser hides personal names and work emails while preserving audit IDs and JWT access', async () => {
   const rawUser = {
     id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',

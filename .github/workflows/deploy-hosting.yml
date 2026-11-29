@@ -27,11 +27,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run cms:lookups
+      - run: npm run auth:permissions
       - run: npm test
       - name: Persist generated CMS lookups
         if: github.ref == 'refs/heads/main'
         run: |
           git add src/data/cms-lookups/resources.json src/data/cms-lookups/authorities.json
+          git add src/data/auth/domainPermissionsCsv.mjs
           if git diff --staged --quiet; then
             echo "CMS lookups are already synchronized."
           else
