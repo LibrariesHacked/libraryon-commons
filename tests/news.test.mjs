@@ -253,6 +253,7 @@ test('sync-news GitHub workflow is configured for automatic scheduled and dispat
   assert.ok(Object.hasOwn(workflow.on, 'workflow_dispatch'), 'workflow supports workflow_dispatch')
   assert.ok(workflow.on.repository_dispatch, 'workflow supports repository_dispatch')
   assert.equal(workflow.permissions.contents, 'write')
+  assert.equal(workflow.permissions.actions, 'write')
   const steps = workflow.jobs.sync.steps
   assert.ok(
     steps.some(
@@ -269,6 +270,10 @@ test('sync-news GitHub workflow is configured for automatic scheduled and dispat
   assert.ok(
     steps.some((s) => s.run?.includes('git commit')),
     'commits news changes'
+  )
+  assert.ok(
+    steps.some((s) => s.run?.includes('deploy-hosting.yml')),
+    'triggers site deployment after news sync'
   )
 })
 
