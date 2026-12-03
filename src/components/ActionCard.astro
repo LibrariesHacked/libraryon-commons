@@ -1,0 +1,28 @@
+---
+/** @fileoverview Reusable icon + title + subtitle action link card for directory and stop pages. */
+import { ArrowUpRight, Download } from '@lucide/astro'
+
+const { href, title, subtitle, external = true, download = false } = Astro.props
+---
+
+<a
+  href={href}
+  class="directions-card"
+  target={external ? '_blank' : undefined}
+  rel={external ? 'noopener noreferrer' : undefined}
+>
+  <div class="directions-card-icon">
+    <slot name="icon" />
+  </div>
+  <div class="directions-card-body">
+    <span class="directions-card-title">
+      {title}
+      {download ? (
+        <Download size={15} aria-hidden="true" />
+      ) : external ? (
+        <ArrowUpRight size={15} aria-hidden="true" />
+      ) : null}
+    </span>
+    {subtitle && <span class="directions-card-subtitle">{subtitle}</span>}
+  </div>
+</a>

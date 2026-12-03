@@ -1,0 +1,30 @@
+---
+/** @fileoverview Reusable Google Maps and Apple Maps directions section for library and stop pages. */
+import { MapPin, Navigation } from '@lucide/astro'
+
+import ActionCard from './ActionCard.astro'
+
+const { maps, heading = 'Get directions', className = 'getting-here-section' } = Astro.props
+---
+
+{maps && (
+  <section class={`detail-section ${className}`} aria-label={heading}>
+    <h2>{heading}</h2>
+    <div class="getting-here-actions">
+      <ActionCard
+        href={maps.google}
+        title="Google Maps"
+        subtitle="Driving, transit, walking directions"
+      >
+        <Navigation slot="icon" size={22} aria-hidden="true" />
+      </ActionCard>
+      <ActionCard
+        href={maps.apple}
+        title="Apple Maps"
+        subtitle="Launch Maps on iPhone, iPad or Mac"
+      >
+        <MapPin slot="icon" size={22} aria-hidden="true" />
+      </ActionCard>
+    </div>
+  </section>
+)}

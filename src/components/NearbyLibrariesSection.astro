@@ -1,0 +1,49 @@
+---
+/** @fileoverview Reusable nearby static libraries list with live open/closed status pills. */
+import { ArrowUpRight } from '@lucide/astro'
+
+import { settings, sitePath } from '../lib/site/siteHelpers.mjs'
+
+const { items = [], heading = 'Nearby libraries' } = Astro.props
+const copy = settings.ui.directory
+---
+
+{items.length > 0 && (
+  <section class="detail-section nearby-section">
+    <h2>{heading}</h2>
+    <ul class="library-results" data-library-list>
+      {items.map(({ library: other, miles }) => (
+        <li
+          data-hours={JSON.stringify(other.hours || other.openingTimes || null)}
+          data-permanently-closed={other.isClosed ? 'true' : undefined}
+          data-temporarily-closed={other.isTemporarilyClosed ? 'true' : undefined}
+          data-special-hours={other.rawSpecialHours || undefined}
+        >
+          <div class="library-result-header">
+            <h3>
+              <a href={sitePath(other.url)}>
+                {other.name} <ArrowUpRight size={17} aria-hidden="true" />
+              </a>
+            </h3>
+            <span class="distance-badge">
+              {miles.toFixed(1)} {copy.miles}
+            </span>
+          </div>
+          <p>{other.address || other.postcode}</p>
+          <div class="library-result-meta">
+            <span class="authority-label">
+              {other.authorityName || copy.unassigned_authority}
+              {other.country ? ` · ${other.country}` : ''}
+            </span>
+            <span class="live-status-pill live-status-pill--small" data-open-status />
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}
+
+<script>
+  import { updateLibraryListStatus } from '../lib/directory/openingHoursHelpers.mjs'
+  updateLibraryListStatus()
+</script>

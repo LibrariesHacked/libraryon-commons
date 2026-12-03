@@ -17,6 +17,7 @@
     "auth:permissions:check": "node scripts/sync-auth-permissions.mjs --check",
     "test": "node --test",
     "sync:news": "node scripts/sync-news.mjs",
+    "sync:mobiles": "node scripts/sync-mobile-stops.mjs",
     "sync:activity": "node scripts/sync-activity.mjs",
     "directory:schemas": "node scripts/directory-schemas.mjs",
     "directory:lookups": "node scripts/directory/lookups.mjs",

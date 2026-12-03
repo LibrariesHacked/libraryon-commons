@@ -2,7 +2,7 @@
  * @fileoverview Endpoint publishing the active library directory index in compacted JSON format.
  */
 
-import { searchRecords } from '../lib/directory/directoryLoader.mjs'
+import { allSearchRecords } from '../lib/directory/mobileStopsLoader.mjs'
 import { compactDirectory } from '../lib/directory/searchHelpers.mjs'
 
 /**
@@ -10,7 +10,7 @@ import { compactDirectory } from '../lib/directory/searchHelpers.mjs'
  * @returns {Response} Compacted JSON directory Response.
  */
 export function GET() {
-  const activeRecords = searchRecords.filter((record) => !record.closed)
+  const activeRecords = allSearchRecords.filter((record) => !record.closed)
   return new Response(JSON.stringify(compactDirectory(activeRecords)), {
     headers: { 'Content-Type': 'application/json; charset=utf-8' }
   })

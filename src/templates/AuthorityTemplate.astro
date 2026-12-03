@@ -13,6 +13,7 @@ import AuthorityActivity from '../components/AuthorityActivity.astro'
 import NewsList from '../components/NewsList.astro'
 import DirectoryLayout from '../layouts/DirectoryLayout.astro'
 import { collectValues, facilityLabel } from '../lib/directory/dataHelpers.mjs'
+import { mobileStopsByAuthority } from '../lib/directory/mobileStopsLoader.mjs'
 import { settings, sitePath } from '../lib/site/siteHelpers.mjs'
 import { getNewsForAuthority, getNewsSummaryForAuthority } from '../lib/content/newsHelpers.mjs'
 import { formatActivityPeriod, getActivityForAuthority } from '../lib/content/activityHelpers.mjs'
@@ -28,6 +29,7 @@ const totalNewsCount = newsSummary?.total ?? newsStories.length
 const activeEntries = entries.filter((library) => !library.permanentlyClosed)
 const closedEntries = entries.filter((library) => library.permanentlyClosed)
 const hasClosedLibraries = closedEntries.length > 0
+const authorityMobileStops = mobileStopsByAuthority.get(authority.slug) || []
 
 const activeForSummary = activeEntries.length > 0 ? activeEntries : entries
 const services = collectValues(activeForSummary, (library) =>
@@ -35,13 +37,16 @@ const services = collectValues(activeForSummary, (library) =>
 )
 const accessibility = collectValues(activeForSummary, (library) => library.accessibility)
 
-const librariesSubtitle = `Public library service for ${authority.name}.`
+const librariesSubtitle = `Libraries, opening times, and services in ${authority.name}.`
 const heroTags = [
   authority.country,
   `${activeEntries.length} ${copy.libraries_heading.toLowerCase()}`,
+  authorityMobileStops.length > 0
+    ? `${authorityMobileStops.length.toLocaleString('en-GB')} mobile ${authorityMobileStops.length === 1 ? 'stop' : 'stops'}`
+    : null,
   activityData
     ? {
-        label: `Activity data (${formatActivityPeriod(activityData.period)})`,
+        label: `Library usage (${formatActivityPeriod(activityData.period)})`,
         href: '#authority-activity-heading'
       }
     : null,
@@ -131,13 +136,33 @@ const heroTags = [
     ))}
   </ul>
 
+  {authorityMobileStops.length > 0 && (
+    <section class="detail-section" aria-labelledby="authority-mobile-stops-heading">
+      <h2 id="authority-mobile-stops-heading">Mobile library stops in {authority.name}</h2>
+      <p class="muted">
+        {authority.name} has {authorityMobileStops.length.toLocaleString('en-GB')} mobile library{' '}
+        {authorityMobileStops.length === 1 ? 'stop' : 'stops'} with times and routes from{' '}
+        <a href="https://www.mobilelibraries.org" target="_blank" rel="noopener noreferrer">
+          Mobile libraries: Opposite the willow tree
+        </a>
+        .
+      </p>
+      <a
+        class="button button-secondary"
+        href={sitePath(`/libraries/?kind=mobile&q=${encodeURIComponent(authority.name)}`)}
+      >
+        Search mobile stops in {authority.name} <ArrowUpRight size={17} aria-hidden="true" />
+      </a>
+    </section>
+  )}
+
   {hasNews && (
     <section class="detail-section authority-news-section">
       <NewsList
         stories={newsStories}
         summary={newsSummary}
-        title={`Public Libraries News for ${authority.name}`}
-        subtitle="Recent news, changes, and service updates reported in Public Libraries News."
+        title={`Library news in ${authority.name}`}
+        subtitle={`Recent news and updates about libraries in ${authority.name}.`}
       />
     </section>
   )}

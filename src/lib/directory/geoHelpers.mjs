@@ -64,8 +64,9 @@ export function mapLinks(library) {
  * @returns {Array<{library: object, miles: number}>} Nearest libraries sorted ascending by distance in miles.
  */
 export function nearbyLibraries(library, candidates, count = 5) {
+  const limit = typeof count === 'number' ? count : Number(count?.limit) || 5
   if (typeof library?.nearby === 'function') {
-    return library.nearby(candidates, count)
+    return library.nearby(candidates, limit)
   }
   if (!Number.isFinite(library?.latitude) || !Number.isFinite(library?.longitude)) {
     return []
@@ -73,12 +74,19 @@ export function nearbyLibraries(library, candidates, count = 5) {
   const nearest = []
   for (const other of candidates) {
     if (other.id === library.id || other.permanentlyClosed) continue
+    if (
+      nearest.length === limit &&
+      Number.isFinite(other.latitude) &&
+      Math.abs(other.latitude - library.latitude) * 68.5 > nearest[limit - 1].miles
+    ) {
+      continue
+    }
     const miles = distanceMiles(library, other)
     if (miles === null) continue
-    if (nearest.length === count && miles >= nearest[count - 1].miles) continue
+    if (nearest.length === limit && miles >= nearest[limit - 1].miles) continue
     nearest.push({ library: other, miles })
     nearest.sort((first, second) => first.miles - second.miles)
-    if (nearest.length > count) nearest.pop()
+    if (nearest.length > limit) nearest.pop()
   }
   return nearest
 }
@@ -122,7 +130,9 @@ export function libraryMapFeatures(libraries, resolvePath = (path) => path) {
             library.permanentlyClosed ||
             library.facilityOperated === 'Closed' ||
             library.facilityOperated === 'Facility Not Open'
-          )
+          ),
+          kind: library.kind === 'mobile' ? 'mobile' : 'library',
+          mobileSummary: library.mobileSummary || ''
         }
       }))
   }

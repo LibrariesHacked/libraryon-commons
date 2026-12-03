@@ -24,9 +24,9 @@ const formattedNews = newsMetadata.total_stories.toLocaleString('en-GB')
   <div class="shell">
     <div class="section-heading">
       <div>
-        <h2>Open library data</h2>
+        <h2>Libraries across the UK</h2>
         <p class="home-data-lead">
-          Facts, branch locations, and community impact across UK public libraries.
+          Discover local libraries, how communities use them, and the latest library news.
         </p>
       </div>
       <a href={sitePath('/libraries/')}>
@@ -43,9 +43,9 @@ const formattedNews = newsMetadata.total_stories.toLocaleString('en-GB')
         </div>
         <div>
           <p class="home-data-card-value">{formattedLibraries}</p>
-          <h3 class="home-data-card-title">Public library branches</h3>
+          <h3 class="home-data-card-title">Public libraries</h3>
           <p class="home-data-card-desc">
-            Mapped across {authorities.length} local library authorities in England, Scotland,
+            Open across {authorities.length} council and library services in England, Scotland,
             Wales, and Northern Ireland.
           </p>
         </div>
@@ -60,9 +60,9 @@ const formattedNews = newsMetadata.total_stories.toLocaleString('en-GB')
         </div>
         <div>
           <p class="home-data-card-value">{formattedVisits}</p>
-          <h3 class="home-data-card-title">Annual library visits</h3>
+          <h3 class="home-data-card-title">Visits each year</h3>
           <p class="home-data-card-desc">
-            Welcoming local communities into physical branches, mobile libraries, and study spaces.
+            People visiting local libraries, mobile library stops, and community spaces.
           </p>
         </div>
       </a>
@@ -76,9 +76,9 @@ const formattedNews = newsMetadata.total_stories.toLocaleString('en-GB')
         </div>
         <div>
           <p class="home-data-card-value">{formattedLoans}</p>
-          <h3 class="home-data-card-title">Books & digital loans</h3>
+          <h3 class="home-data-card-title">Books and e-books borrowed</h3>
           <p class="home-data-card-desc">
-            Physical books, eBooks, eAudiobooks, and children's literature borrowed annually.
+            Books, e-books, audiobooks, and children's stories borrowed every year.
           </p>
         </div>
       </a>
@@ -92,10 +92,9 @@ const formattedNews = newsMetadata.total_stories.toLocaleString('en-GB')
         </div>
         <div>
           <p class="home-data-card-value">{formattedNews}</p>
-          <h3 class="home-data-card-title">Sector news stories</h3>
+          <h3 class="home-data-card-title">Library news stories</h3>
           <p class="home-data-card-desc">
-            Searchable archive of public library updates, funding, campaigns, and changes since
-            2010.
+            Updates, openings, funding, and community stories from UK libraries since 2010.
           </p>
         </div>
       </a>

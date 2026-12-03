@@ -1,0 +1,255 @@
+---
+import { ArrowUpRight, Calendar, Clock, FileText, Route, Truck } from '@lucide/astro'
+
+import ActionCard from '../components/ActionCard.astro'
+import DirectionsSection from '../components/DirectionsSection.astro'
+import LibraryMap from '../components/LibraryMap.astro'
+import NearbyLibrariesSection from '../components/NearbyLibrariesSection.astro'
+import ShareButtons from '../components/ShareButtons.astro'
+import DirectoryLayout from '../layouts/DirectoryLayout.astro'
+import { libraries } from '../lib/directory/directoryLoader.mjs'
+import { mapLinks, nearbyLibraries } from '../lib/directory/geoHelpers.mjs'
+import { getUpcomingStopVisits } from '../lib/directory/mobileStopHelpers.mjs'
+import { generateMobileStopSchema } from '../lib/site/seoHelpers.mjs'
+import {
+  canonicalInternalPath,
+  formatDate,
+  safeURL,
+  settings,
+  sitePath
+} from '../lib/site/siteHelpers.mjs'
+
+const { stop, authority } = Astro.props
+const copy = settings.ui.directory
+const maps = mapLinks(stop)
+const nearby = nearbyLibraries(stop, libraries, 4)
+const upcomingVisits = getUpcomingStopVisits(stop, new Date(), 3)
+const timetableUrl = safeURL(stop.timetable)
+const externalUrl = safeURL(stop.externalUrl)
+const icsUrl = safeURL(stop.icsUrl)
+const pdfUrl = safeURL(stop.pdfUrl)
+const mobileLibrariesProject = 'Mobile libraries: Opposite the willow tree'
+
+const subtitle = [stop.address, stop.postcode].filter(Boolean).join(', ')
+const tags = [
+  authority?.country,
+  'Mobile library stop',
+  stop.type === 'Private' ? 'Private stop' : 'Public stop'
+].filter(Boolean)
+
+const siteBase = Astro.site ? Astro.site.href : settings.site.url
+const canonicalUrl = Astro.site
+  ? new URL(canonicalInternalPath(Astro.url.pathname), Astro.site).href
+  : `${siteBase.replace(/\/+$/, '')}${Astro.url.pathname}`
+const mobileStopSchema = generateMobileStopSchema(stop, authority, canonicalUrl)
+
+const mapRecord = {
+  name: stop.name,
+  address: stop.address,
+  postcode: stop.postcode,
+  authorityName: authority?.name || stop.authorityName,
+  url: stop.url,
+  latitude: stop.latitude,
+  longitude: stop.longitude,
+  closed: false,
+  kind: 'mobile',
+  mobileSummary: stop.summary
+}
+
+const VISIT_DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Europe/London'
+})
+
+function formatVisitDate(dateStr) {
+  const parsed = new Date(`${dateStr}T12:00:00Z`)
+  if (Number.isNaN(parsed.getTime())) return dateStr
+  return VISIT_DATE_FORMATTER.format(parsed)
+}
+---
+
+<DirectoryLayout
+  title={stop.name}
+  description={`${stop.name} mobile library stop${subtitle ? ` at ${subtitle}` : ''}. ${stop.summary}.`}
+  subtitle={subtitle}
+  authority={authority}
+  tags={tags}
+  schema={mobileStopSchema}
+>
+  {stop.type === 'Private' && (
+    <p class="notice library-closed-notice">
+      This is a private mobile library stop (for example at a school, nursery, or residential
+      setting) and may not be open to the general public.
+    </p>
+  )}
+
+  <LibraryMap
+    libraries={[mapRecord]}
+    label={`${stop.name} location`}
+    emptyMessage="Coordinates are not recorded for this mobile library stop."
+  />
+
+  <section class="detail-section" aria-labelledby="stop-schedule-heading">
+    <h2 id="stop-schedule-heading">Stop schedule and route</h2>
+    {stop.slots && stop.slots.length > 0 ? (
+      <ul class="mobile-stop-slots">
+        {stop.slots.map((slot) => {
+          const timeText =
+            slot.arrival && slot.departure
+              ? `${slot.arrival} – ${slot.departure}`
+              : slot.arrival || slot.departure
+          const whenText = [slot.day, timeText].filter(Boolean).join(' · ')
+          return (
+            <li class="mobile-stop-schedule-card">
+              <div class="mobile-stop-schedule-top">
+                {whenText && (
+                  <span class="mobile-stop-when">
+                    <Clock size={18} aria-hidden="true" />
+                    <span>{whenText}</span>
+                  </span>
+                )}
+                {slot.frequency && <span class="mobile-stop-frequency-pill">{slot.frequency}</span>}
+              </div>
+              {(slot.route || slot.mobile) && (
+                <dl class="mobile-stop-route-meta">
+                  {slot.route && (
+                    <div>
+                      <dt>
+                        <Route size={15} aria-hidden="true" /> Route
+                      </dt>
+                      <dd>{slot.route}</dd>
+                    </div>
+                  )}
+                  {slot.mobile && (
+                    <div>
+                      <dt>
+                        <Truck size={15} aria-hidden="true" /> Mobile vehicle
+                      </dt>
+                      <dd>{slot.mobile}</dd>
+                    </div>
+                  )}
+                </dl>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    ) : (
+      <p class="muted">Regular schedule details are not recorded for this stop.</p>
+    )}
+    {(stop.routeStart || stop.routeEnd) && (
+      <p class="muted mobile-stop-validity">
+        {stop.routeStart && `Route active from ${formatDate(stop.routeStart)}.`}
+        {stop.routeEnd && ` Timetable valid until ${formatDate(stop.routeEnd)}.`}
+      </p>
+    )}
+  </section>
+
+  <section class="detail-section" aria-labelledby="stop-upcoming-heading">
+    <h2 id="stop-upcoming-heading">Upcoming scheduled visits</h2>
+    {upcomingVisits.length > 0 ? (
+      <ol class="mobile-stop-timeline">
+        {upcomingVisits.map((visit) => {
+          const timeRange =
+            visit.arrival && visit.departure
+              ? `${visit.arrival} – ${visit.departure}`
+              : visit.arrival || visit.departure
+          return (
+            <li class="mobile-stop-visit-item">
+              <span class="mobile-stop-visit-date">
+                <Calendar size={16} aria-hidden="true" />
+                <span>{formatVisitDate(visit.date)}</span>
+              </span>
+              {timeRange && <span class="mobile-stop-visit-time">{timeRange}</span>}
+            </li>
+          )
+        })}
+      </ol>
+    ) : (
+      <p class="muted">
+        No upcoming visit dates are currently listed. Check the official timetable or{' '}
+        {mobileLibrariesProject} for the latest schedule.
+      </p>
+    )}
+  </section>
+
+  <section class="detail-section" aria-labelledby="stop-timetable-links-heading">
+    <h2 id="stop-timetable-links-heading">Timetable and calendar downloads</h2>
+    <div class="getting-here-actions">
+      {timetableUrl && (
+        <ActionCard
+          href={timetableUrl}
+          title="Official timetable"
+          subtitle="View timetable from the library service"
+        >
+          <FileText slot="icon" size={22} aria-hidden="true" />
+        </ActionCard>
+      )}
+      {icsUrl && (
+        <ActionCard
+          href={icsUrl}
+          title="Add visits to calendar (.ics)"
+          subtitle="Import upcoming stop visits into your calendar"
+          download={true}
+        >
+          <Calendar slot="icon" size={22} aria-hidden="true" />
+        </ActionCard>
+      )}
+      {pdfUrl && (
+        <ActionCard
+          href={pdfUrl}
+          title="Printable stop flyer (PDF)"
+          subtitle="Download stop timetable sheet"
+          download={true}
+        >
+          <FileText slot="icon" size={22} aria-hidden="true" />
+        </ActionCard>
+      )}
+      {externalUrl && (
+        <ActionCard
+          href={externalUrl}
+          title={mobileLibrariesProject}
+          subtitle={`Route maps and updates for ${stop.name}`}
+        >
+          <Truck slot="icon" size={22} aria-hidden="true" />
+        </ActionCard>
+      )}
+    </div>
+  </section>
+
+  <Fragment slot="aside">
+    <section class="detail-section" aria-labelledby="mobile-source-heading">
+      <h2 id="mobile-source-heading">{mobileLibrariesProject}</h2>
+      <p class="muted">
+        Timetable and route details for <strong>{stop.name}</strong> come from{' '}
+        {mobileLibrariesProject}. Visit the site for full route maps and any timetable updates.
+      </p>
+      {externalUrl && (
+        <a class="button" href={externalUrl} target="_blank" rel="noopener noreferrer">
+          View {stop.name} <ArrowUpRight size={17} aria-hidden="true" />
+        </a>
+      )}
+    </section>
+
+    <DirectionsSection maps={maps} heading={copy.directions_heading} className="map-actions" />
+    <NearbyLibrariesSection items={nearby} heading="Nearby static libraries" />
+
+    {authority && (
+      <a
+        class="button button-secondary library-more-authority"
+        href={sitePath(`/libraries/${authority.slug}/`)}
+      >
+        {copy.more_in_prefix} {authority.name} <ArrowUpRight size={17} aria-hidden="true" />
+      </a>
+    )}
+
+    <ShareButtons
+      title={stop.name}
+      description={`${stop.name} mobile library stop. ${stop.summary}.`}
+      heading="Share this stop"
+    />
+  </Fragment>
+</DirectoryLayout>

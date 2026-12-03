@@ -14,6 +14,7 @@ import {
   collectValues,
   facilityLabel
 } from '../../lib/directory/directoryLoader.mjs'
+import { allSearchRecords } from '../../lib/directory/mobileStopsLoader.mjs'
 import { settings, sitePath } from '../../lib/site/siteHelpers.mjs'
 
 const copy = settings.ui.library_search
@@ -62,7 +63,7 @@ const allAccessibility = collectValues(libraries, (library) => library.accessibi
     first.label.localeCompare(second.label, 'en-GB', { sensitivity: 'base' })
   )
 const initialVisibleTags = 7
-const initialResults = searchRecords.filter((record) => !record.closed).slice(0, 60)
+const initialResults = allSearchRecords.filter((record) => !record.closed).slice(0, 60)
 ---
 
 <SiteLayout title={copy.title} description={copy.description}>
@@ -228,6 +229,28 @@ const initialResults = searchRecords.filter((record) => !record.closed).slice(0,
             </div>
           </div>
         </div>
+
+        <div class="directory-kind-switch" role="group" aria-label="Library type">
+          <button type="button" class="directory-kind-option" data-kind="" aria-pressed="true">
+            All
+          </button>
+          <button
+            type="button"
+            class="directory-kind-option"
+            data-kind="library"
+            aria-pressed="false"
+          >
+            Static libraries
+          </button>
+          <button
+            type="button"
+            class="directory-kind-option"
+            data-kind="mobile"
+            aria-pressed="false"
+          >
+            Mobile stops
+          </button>
+        </div>
       </div>
     </form>
 
@@ -317,6 +340,7 @@ const initialResults = searchRecords.filter((record) => !record.closed).slice(0,
   const clearDistanceButton = document.querySelector('#clear-distance')
   const applyDistanceButton = document.querySelector('#apply-distance')
   const includeClosedInput = document.querySelector('#library-include-closed')
+  const kindButtons = [...form.querySelectorAll('.directory-kind-option')]
   const list = document.querySelector('#library-results')
   const count = document.querySelector('#result-count')
   const more = document.querySelector('#more-results')
@@ -340,6 +364,13 @@ const initialResults = searchRecords.filter((record) => !record.closed).slice(0,
   if (includeClosedInput) {
     includeClosedInput.checked = params.get('closed') === 'true' || params.get('closed') === '1'
   }
+  const kindParam = params.get('kind')
+  let selectedKind =
+    kindParam === 'mobile' || kindParam === 'library'
+      ? kindParam
+      : params.get('mobileOnly') === 'true' || params.get('mobileOnly') === '1'
+        ? 'mobile'
+        : ''
 
   const parsedDistance = Number.parseInt(params.get('distance') || '5', 10)
   let selectedDistance =
@@ -445,6 +476,9 @@ const initialResults = searchRecords.filter((record) => !record.closed).slice(0,
       selectedAccessibility.size +
       (openNowInput.checked ? 1 : 0) +
       (includeClosedInput?.checked ? 1 : 0)
+    for (const button of kindButtons) {
+      button.setAttribute('aria-pressed', button.dataset.kind === selectedKind ? 'true' : 'false')
+    }
     servicesCountBadge.hidden = activeCount === 0
     servicesCountBadge.textContent = String(activeCount)
   }
@@ -473,6 +507,14 @@ const initialResults = searchRecords.filter((record) => !record.closed).slice(0,
     syncTagButtons()
     update()
   })
+
+  for (const button of kindButtons) {
+    button.addEventListener('click', () => {
+      selectedKind = button.dataset.kind || ''
+      syncTagButtons()
+      update()
+    })
+  }
 
   /** Return the location explicitly selected by the user, if any. */
   const activeLocation = () => explicitLocation
@@ -508,6 +550,9 @@ const initialResults = searchRecords.filter((record) => !record.closed).slice(0,
   const itemElement = (item, miles) => {
     const li = document.createElement('li')
     li.className = 'library-result-item'
+    if (item.kind === 'mobile') {
+      li.classList.add('library-result-item--mobile')
+    }
     const itemId = item.id || item.slug || `${item.latitude},${item.longitude}`
     li.dataset.libraryId = itemId
     if (selectedLibraryId && selectedLibraryId === itemId) {
@@ -558,23 +603,37 @@ const initialResults = searchRecords.filter((record) => !record.closed).slice(0,
     authority.className = 'authority-label'
     const metaParts = [item.authorityName || form.dataset.unassignedAuthority]
     if (item.country) metaParts.push(item.country)
+    if (item.kind === 'mobile') {
+      if (item.mobileType === 'Private') metaParts.push('Private stop')
+      if (item.mobileSummary) metaParts.push(item.mobileSummary)
+    }
     if (item.closed) {
       metaParts.push(form.dataset.markedPermanentlyClosed)
     }
     authority.textContent = metaParts.join(' · ')
     metaRow.append(authority)
 
-    if (!item.closed && item.hours) {
-      const hasHours = Object.values(item.hours).some(
-        (slots) => Array.isArray(slots) && slots.length > 0
-      )
+    if (item.kind === 'mobile') {
+      const mobileBadge = document.createElement('span')
+      mobileBadge.className = 'mobile-stop-badge'
+      mobileBadge.textContent = 'Mobile stop'
+      metaRow.append(mobileBadge)
+    }
+
+    if (!item.closed && (item.hours || item.kind === 'mobile')) {
+      const hasHours =
+        item.kind === 'mobile'
+          ? Array.isArray(item.mobileVisits) && item.mobileVisits.length > 0
+          : Object.values(item.hours || {}).some(
+              (slots) => Array.isArray(slots) && slots.length > 0
+            )
       if (isLibraryOpenAt(item, new Date())) {
         const pill = document.createElement('span')
         pill.className = 'live-status-pill live-status-pill--small is-open'
         pill.innerHTML =
           '<span class="live-status-dot" aria-hidden="true"></span><span>Open now</span>'
         metaRow.append(pill)
-      } else if (hasHours) {
+      } else if (hasHours && item.kind !== 'mobile') {
         const pill = document.createElement('span')
         pill.className = 'live-status-pill live-status-pill--small is-closed'
         pill.innerHTML =
@@ -646,6 +705,9 @@ const initialResults = searchRecords.filter((record) => !record.closed).slice(0,
     if (includeClosedInput?.checked) {
       nextParams.set('closed', 'true')
     }
+    if (selectedKind) {
+      nextParams.set('kind', selectedKind)
+    }
     if (distanceFilterActive && resolvedLoc) {
       nextParams.set('distance', String(selectedDistance))
       if (explicitLocation) {
@@ -671,6 +733,7 @@ const initialResults = searchRecords.filter((record) => !record.closed).slice(0,
       services: [...selectedServices],
       accessibility: [...selectedAccessibility],
       openNow: openNowInput.checked,
+      kind: selectedKind,
       location: distanceFilterActive ? resolvedLoc : null,
       distance: selectedDistance
     }
@@ -734,6 +797,7 @@ const initialResults = searchRecords.filter((record) => !record.closed).slice(0,
     selectedServices.clear()
     selectedAccessibility.clear()
     openNowInput.checked = false
+    selectedKind = ''
     const closedWasChecked = includeClosedInput?.checked
     if (includeClosedInput) includeClosedInput.checked = false
     syncTagButtons()

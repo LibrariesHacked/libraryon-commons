@@ -4,6 +4,7 @@
 
 import { getCollection } from 'astro:content'
 import { authorities, libraries } from '../lib/directory/directoryLoader.mjs'
+import { mobileStops } from '../lib/directory/mobileStopsLoader.mjs'
 import { isPublishedPage, settings } from '../lib/site/siteHelpers.mjs'
 import { buildSitemapXml } from '../lib/site/seoHelpers.mjs'
 
@@ -26,7 +27,7 @@ export async function GET(context) {
     resources,
     sessions,
     authorities,
-    libraries
+    libraries: [...libraries, ...mobileStops]
   })
 
   return new Response(xml, {

@@ -2,7 +2,7 @@
  * @fileoverview Endpoint publishing the complete library directory index (including closed libraries) in compacted JSON format.
  */
 
-import { searchRecords } from '../lib/directory/directoryLoader.mjs'
+import { allSearchRecords } from '../lib/directory/mobileStopsLoader.mjs'
 import { compactDirectory } from '../lib/directory/searchHelpers.mjs'
 
 /**
@@ -10,7 +10,7 @@ import { compactDirectory } from '../lib/directory/searchHelpers.mjs'
  * @returns {Response} Compacted JSON directory Response.
  */
 export function GET() {
-  return new Response(JSON.stringify(compactDirectory(searchRecords)), {
+  return new Response(JSON.stringify(compactDirectory(allSearchRecords)), {
     headers: { 'Content-Type': 'application/json; charset=utf-8' }
   })
 }

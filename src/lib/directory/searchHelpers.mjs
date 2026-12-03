@@ -89,7 +89,7 @@ export function compactDirectory(records) {
       if (slots.length > 0) hours = slots
     }
 
-    return [
+    const row = [
       record.name,
       record.url,
       record.address,
@@ -103,6 +103,15 @@ export function compactDirectory(records) {
       Number.isFinite(record.latitude) ? Math.round(record.latitude * 1e4) / 1e4 : null,
       Number.isFinite(record.longitude) ? Math.round(record.longitude * 1e4) / 1e4 : null
     ]
+    if (record.kind === 'mobile') {
+      row.push(
+        'mobile',
+        record.mobileSummary || '',
+        record.mobileType === 'Private' ? 'Private' : '',
+        Array.isArray(record.mobileVisits) ? record.mobileVisits : []
+      )
+    }
+    return row
   })
   return { version: 1, authorities, services, accessibility, rows }
 }
@@ -146,7 +155,7 @@ export function expandDirectory(data) {
       hours = row[8]
     }
 
-    return {
+    const entry = {
       name: row[0],
       url: row[1],
       address: row[2],
@@ -162,6 +171,49 @@ export function expandDirectory(data) {
       latitude: row[10],
       longitude: row[11]
     }
+    if (row[12] === 'mobile') {
+      entry.kind = 'mobile'
+      entry.mobileSummary = row[13] || ''
+      entry.mobileType = row[14] || 'Public'
+      entry.mobileVisits = Array.isArray(row[15]) ? row[15] : []
+    }
+    return entry
+  })
+}
+
+const UK_DATE_TIME_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/London',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false
+})
+
+function parseClockMinutes(hhmm) {
+  const match = String(hhmm || '').match(/^(\d{2}):(\d{2})/)
+  if (!match) return null
+  return Number.parseInt(match[1], 10) * 60 + Number.parseInt(match[2], 10)
+}
+
+function isMobileVisitsOpenAt(visits, now = new Date()) {
+  if (!Array.isArray(visits) || !visits.length) return false
+  const parts = Object.fromEntries(
+    UK_DATE_TIME_FORMATTER.formatToParts(now).map((part) => [part.type, part.value])
+  )
+  const today = `${parts.year}-${parts.month}-${parts.day}`
+  const hour = Number.parseInt(parts.hour === '24' ? '0' : parts.hour, 10)
+  const minute = Number.parseInt(parts.minute, 10)
+  const currentMinutes = hour * 60 + minute
+
+  return visits.some((visit) => {
+    const [date, arrival, departure] = String(visit || '').split('|')
+    if (date !== today) return false
+    const start = parseClockMinutes(arrival)
+    const end = parseClockMinutes(departure)
+    if (start === null || end === null) return false
+    return currentMinutes >= start && currentMinutes < end
   })
 }
 
@@ -173,8 +225,11 @@ export function expandDirectory(data) {
  * @returns {boolean} True if the library has an active opening session.
  */
 export function isLibraryOpenAt(record, now = new Date()) {
+  if (!record) return false
+  if (record.kind === 'mobile') {
+    return isMobileVisitsOpenAt(record.mobileVisits, now)
+  }
   if (
-    !record ||
     record.closed ||
     record.permanentlyClosed ||
     record.isTemporarilyClosed ||
@@ -229,11 +284,14 @@ export function matchesLibrary(record, filters = {}) {
     services = [],
     accessibility = [],
     openNow = false,
+    kind = '',
     location = null,
     distance = 5,
     now = new Date()
   } = filters
 
+  if (kind === 'mobile' && record.kind !== 'mobile') return false
+  if (kind === 'library' && record.kind === 'mobile') return false
   if (authority && record.authority !== authority) return false
   if (country && record.country !== country) return false
 

@@ -1,0 +1,24 @@
+---
+/** @fileoverview Individual mobile library stop detail route under /libraries/[authority]/mobile/[stop]/. */
+import MobileStopTemplate from '../../../../templates/MobileStopTemplate.astro'
+import { authorities } from '../../../../lib/directory/directoryLoader.mjs'
+import { mobileStops } from '../../../../lib/directory/mobileStopsLoader.mjs'
+
+export function getStaticPaths() {
+  const authorityBySlug = new Map(authorities.map((authority) => [authority.slug, authority]))
+  return mobileStops
+    .map((stop) => {
+      const authority = authorityBySlug.get(stop.authoritySlug)
+      if (!authority) return null
+      return {
+        params: { authority: authority.slug, stop: stop.slug },
+        props: { stop, authority }
+      }
+    })
+    .filter(Boolean)
+}
+
+const { stop, authority } = Astro.props
+---
+
+<MobileStopTemplate stop={stop} authority={authority} />

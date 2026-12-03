@@ -215,6 +215,7 @@ const data = libraryMapFeatures(libraries, sitePath)
           clearTimeout(loadingTimer)
           const colors = getComputedStyle(this)
           const primary = colors.getPropertyValue('--brand-primary').trim()
+          const berry = colors.getPropertyValue('--brand-berry').trim() || primary
           const paper = colors.getPropertyValue('--paper').trim()
           const muted = colors.getPropertyValue('--muted').trim()
           map.addSource('libraries', {
@@ -254,7 +255,14 @@ const data = libraryMapFeatures(libraries, sitePath)
             source: 'libraries',
             filter: ['!', ['has', 'point_count']],
             paint: {
-              'circle-color': ['case', ['get', 'closed'], muted, primary],
+              'circle-color': [
+                'case',
+                ['get', 'closed'],
+                muted,
+                ['==', ['get', 'kind'], 'mobile'],
+                berry,
+                primary
+              ],
               'circle-radius': 7,
               'circle-stroke-width': 2,
               'circle-stroke-color': paper
@@ -345,6 +353,14 @@ const data = libraryMapFeatures(libraries, sitePath)
       const badges = document.createElement('div')
       badges.className = 'map-popup-badges'
 
+      if (props.kind === 'mobile') {
+        const mobileBadge = document.createElement('span')
+        mobileBadge.className = 'status-pill status-pill--rose'
+        const text = document.createElement('span')
+        text.textContent = 'Mobile library stop'
+        mobileBadge.append(text)
+        badges.appendChild(mobileBadge)
+      }
       if (props.closed) {
         const closedBadge = document.createElement('span')
         closedBadge.className = 'status-pill status-pill--closed'
@@ -360,9 +376,21 @@ const data = libraryMapFeatures(libraries, sitePath)
         header.appendChild(badges)
       }
 
+      const normalizePath = (value) => String(value || '').replace(/\/+$/, '') || '/'
+      let isCurrentPage = false
+      if (props.url && typeof window !== 'undefined') {
+        try {
+          isCurrentPage =
+            normalizePath(new URL(String(props.url), window.location.origin).pathname) ===
+            normalizePath(window.location.pathname)
+        } catch {
+          isCurrentPage = false
+        }
+      }
+
       const title = document.createElement('h3')
       title.className = 'map-popup-title'
-      if (props.url) {
+      if (props.url && !isCurrentPage) {
         const link = document.createElement('a')
         link.href = String(props.url)
         link.textContent = String(props.name || 'Library')
@@ -383,13 +411,23 @@ const data = libraryMapFeatures(libraries, sitePath)
         content.appendChild(addr)
       }
 
-      if (props.url) {
+      if (props.mobileSummary) {
+        const schedule = document.createElement('p')
+        schedule.className = 'map-popup-address'
+        const scheduleText = document.createElement('span')
+        scheduleText.textContent = String(props.mobileSummary)
+        schedule.appendChild(scheduleText)
+        content.appendChild(schedule)
+      }
+
+      if (props.url && !isCurrentPage) {
         const footer = document.createElement('footer')
         footer.className = 'map-popup-footer'
         const link = document.createElement('a')
         link.href = String(props.url)
         link.className = 'map-popup-action'
-        link.innerHTML = `<span>View library details</span>${arrowSvg}`
+        const actionLabel = props.kind === 'mobile' ? 'View stop details' : 'View library details'
+        link.innerHTML = `<span>${actionLabel}</span>${arrowSvg}`
         footer.appendChild(link)
         content.appendChild(footer)
       }

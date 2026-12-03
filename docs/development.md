@@ -26,6 +26,7 @@ SiteLayout                  Header, navigation, metadata, and footer
   DirectoryLayout           Shared shell for library and authority pages
     AuthorityTemplate       Authority details and member library list
     LibraryTemplate         Library contacts, hours, services, and nearby libraries
+    MobileStopTemplate      Mobile library stop schedule, route, and MobileLibraries.org links
   ResourceTemplate          Download or external resource details
   SessionTemplate           Conference session details, speakers, and slides
   ContributorTemplate       Contributor profile
@@ -96,7 +97,7 @@ Run `npm run directory:check` for automated directory verification and health au
 
 ### Library search
 
-The directory needs no search or geocoding API. Astro generates `/directory.json` from the editable library records at build time. `compactDirectory` and `expandDirectory` in `src/lib/directory/searchHelpers.mjs` share authority metadata, store rows as arrays and round coordinates to four decimal places, following the [library finder widget](https://github.com/LibrariesHacked/libraryfinder-widget) approach. 
+The directory needs no search or geocoding API. Astro generates `/directory.json` from the editable library records and nightly-synced MobileLibraries.org stop records (`src/data/mobiles/stops.json`, synced by `npm run sync:mobiles` / `.github/workflows/sync-mobiles.yml`, loaded by `src/lib/directory/mobileStopsLoader.mjs`) at build time. Mobile stops are read-only (not editable in Decap CMS) and joined by authority GSS code into the unified `/libraries/` search and `/libraries/<authority>/mobile/<stop>/` detail pages. `compactDirectory` and `expandDirectory` in `src/lib/directory/searchHelpers.mjs` share authority metadata, store rows as arrays and round coordinates to four decimal places, following the [library finder widget](https://github.com/LibrariesHacked/libraryfinder-widget) approach. 
 
 Place and postcode selection use the `@geovation/gb-name-index` client. After a 250 ms pause and at least three characters, it fetches the [GB Name Index](https://geovation.github.io/gb-name-index/) static manifest and relevant prefix shards. The client caches downloads. Typing only looks up places: it does not filter library names or change the current library results. Selecting a place finds libraries within the selected distance and saves its label and coordinates in the URL. Find nearby can also set the location. No library data leaves the browser, but place prefixes are sent as static file requests to GitHub Pages, so place lookup needs an internet connection.
 

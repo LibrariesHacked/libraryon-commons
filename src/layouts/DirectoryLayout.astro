@@ -1,5 +1,5 @@
 ---
-import { BarChart3, Building, Globe, Library, Newspaper } from '@lucide/astro'
+import { BarChart3, Building, Globe, Library, MapPin, Newspaper, Truck } from '@lucide/astro'
 import Breadcrumbs from '../components/Breadcrumbs.astro'
 import { directoryBreadcrumbs } from '../lib/directory/directoryHelpers.mjs'
 import SiteLayout from './SiteLayout.astro'
@@ -20,7 +20,10 @@ const countryNames = [
 const getHeroTagIcon = (tag = '') => {
   const lower = String(tag).toLowerCase()
   if (countryNames.some((country) => lower.includes(country))) return Globe
-  if (lower.includes('activity') || lower.includes('impact')) return BarChart3
+  if (lower.includes('mobile')) return Truck
+  if (lower.includes('stop')) return MapPin
+  if (lower.includes('activity') || lower.includes('impact') || lower.includes('usage'))
+    return BarChart3
   if (lower.includes('news') || lower.includes('stor')) return Newspaper
   if (lower.includes('librar') || lower.includes('service')) return Library
   return Building

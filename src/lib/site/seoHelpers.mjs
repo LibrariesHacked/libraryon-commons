@@ -200,6 +200,76 @@ export function generateLibrarySchema(library, authority, canonicalUrl) {
 }
 
 /**
+ * Generate Schema.org CivicStructure descriptor for a mobile library stop page.
+ *
+ * @param {object} stop - Normalized mobile stop record.
+ * @param {object|null} [authority=null] - Parent authority record.
+ * @param {string} [url=''] - Canonical stop page URL.
+ * @returns {object} Schema.org CivicStructure object.
+ */
+export function generateMobileStopSchema(stop, authority = null, url = '') {
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'CivicStructure',
+    name: stop.name,
+    url: url || absoluteUrl(stop.url),
+    publicAccess: stop.type !== 'Private'
+  }
+
+  if (stop.summary) {
+    schema.description = `${stop.name} mobile library stop. ${stop.summary}.`
+  }
+
+  if (stop.externalUrl) {
+    schema.sameAs = stop.externalUrl
+  }
+
+  if (authority) {
+    schema.isPartOf = {
+      '@type': 'GovernmentOrganization',
+      name: authority.name,
+      url: absoluteUrl(`/libraries/${authority.slug}/`)
+    }
+  }
+
+  if (stop.address || stop.postcode || stop.community) {
+    schema.address = {
+      '@type': 'PostalAddress',
+      ...(stop.address ? { streetAddress: stop.address } : {}),
+      ...(stop.community ? { addressLocality: stop.community } : {}),
+      ...(stop.postcode ? { postalCode: stop.postcode } : {}),
+      addressCountry: 'GB'
+    }
+  }
+
+  if (Number.isFinite(stop.latitude) && Number.isFinite(stop.longitude)) {
+    schema.geo = {
+      '@type': 'GeoCoordinates',
+      latitude: stop.latitude,
+      longitude: stop.longitude
+    }
+  }
+
+  if (Array.isArray(stop.slots) && stop.slots.length > 0) {
+    const specs = []
+    for (const slot of stop.slots) {
+      const dayUri = slot.day ? DAY_SCHEMA_MAP[slot.day.toLowerCase()] : null
+      if (dayUri && slot.arrival && slot.departure) {
+        specs.push({
+          '@type': 'OpeningHoursSpecification',
+          dayOfWeek: dayUri,
+          opens: slot.arrival,
+          closes: slot.departure
+        })
+      }
+    }
+    if (specs.length > 0) schema.openingHoursSpecification = specs
+  }
+
+  return schema
+}
+
+/**
  * Generate social share links for Twitter, Facebook, LinkedIn, and Email.
  *
  * @param {object} options - Page share information.
