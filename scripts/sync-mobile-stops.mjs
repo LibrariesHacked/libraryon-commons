@@ -2,7 +2,7 @@
  * @fileoverview Syncs mobile library stop records from MobileLibraries.org into src/data/mobiles/.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -21,6 +21,7 @@ const AUTHORITIES_LOOKUP_PATH = path.join(
 )
 const DEFAULT_STOPS_URL = `${MOBILE_LIBRARIES_API_BASE}/stops?limit=20000`
 const MIN_EXPECTED_STOPS = 100
+const FETCH_TIMEOUT_MS = 30_000
 
 /**
  * Load known authority GSS codes from the generated CMS lookup table.
@@ -37,14 +38,13 @@ export function loadKnownAuthorityCodes(lookupPath = AUTHORITIES_LOOKUP_PATH) {
 }
 
 /**
- * Fetch raw mobile stop records from MobileLibraries.org.
- * @param {string} [url]
+ * Fetch JSON array from a single URL with timeout.
+ * @param {string} url
  * @returns {Promise<Array<Record<string, any>>>}
  */
-export async function fetchRawMobileStops(
-  url = process.env.MOBILE_STOPS_API_URL || DEFAULT_STOPS_URL
-) {
+async function fetchStopsFromUrl(url) {
   const response = await fetch(url, {
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     headers: {
       Accept: 'application/json',
       'User-Agent': 'LibraryCommons-MobileSync/1.0 (+https://libraryon.org)'
@@ -55,9 +55,32 @@ export async function fetchRawMobileStops(
   }
   const payload = await response.json()
   if (!Array.isArray(payload)) {
-    throw new Error('MobileLibraries.org API response was not a JSON array')
+    throw new Error(`MobileLibraries.org API response from ${url} was not a JSON array`)
   }
   return payload
+}
+
+/**
+ * Fetch raw mobile stop records from MobileLibraries.org with retry and optional fallback URL.
+ * @param {string} [url]
+ * @param {string} [fallbackUrl]
+ * @returns {Promise<{ rawStops: Array<Record<string, any>>, sourceUrl: string }>}
+ */
+export async function fetchRawMobileStops(
+  url = process.env.MOBILE_STOPS_API_URL || DEFAULT_STOPS_URL,
+  fallbackUrl = process.env.MOBILE_STOPS_FALLBACK_URL || ''
+) {
+  const candidates = [url, url, ...(fallbackUrl ? [fallbackUrl] : [])]
+  let lastError = null
+  for (const candidate of candidates) {
+    try {
+      const rawStops = await fetchStopsFromUrl(candidate)
+      return { rawStops, sourceUrl: candidate }
+    } catch (error) {
+      lastError = error
+    }
+  }
+  throw lastError
 }
 
 /**
@@ -109,7 +132,10 @@ export async function syncMobileStops(options = {}) {
   const outputDir = options.outputDir || DEFAULT_OUTPUT_DIR
   const minExpected = options.minExpected ?? MIN_EXPECTED_STOPS
   const knownAuthorityCodes = loadKnownAuthorityCodes()
-  const rawStops = options.rawStops || (await fetchRawMobileStops())
+  const fetched = options.rawStops
+    ? { rawStops: options.rawStops, sourceUrl: DEFAULT_STOPS_URL }
+    : await fetchRawMobileStops()
+  const { rawStops, sourceUrl } = fetched
 
   const { stops, skippedInvalid, skippedUnknownAuthority } = prepareMobileStops(
     rawStops,
@@ -122,8 +148,20 @@ export async function syncMobileStops(options = {}) {
     )
   }
 
+  const stopsPath = path.join(outputDir, 'stops.json')
+  const metadataPath = path.join(outputDir, 'metadata.json')
+  const serializedStops = serializeStopsJson(stops)
+
+  if (existsSync(stopsPath) && existsSync(metadataPath)) {
+    const existingStops = readFileSync(stopsPath, 'utf8')
+    if (existingStops === serializedStops) {
+      const existingMetadata = JSON.parse(readFileSync(metadataPath, 'utf8'))
+      return { ...existingMetadata, unchanged: true }
+    }
+  }
+
   mkdirSync(outputDir, { recursive: true })
-  writeFileSync(path.join(outputDir, 'stops.json'), serializeStopsJson(stops), 'utf8')
+  writeFileSync(stopsPath, serializedStops, 'utf8')
 
   const publicStops = stops.filter((stop) => stop.type === 'Public').length
   const privateStops = stops.length - publicStops
@@ -132,7 +170,7 @@ export async function syncMobileStops(options = {}) {
   const metadata = {
     lastUpdated: new Date().toISOString(),
     source: 'https://www.mobilelibraries.org',
-    apiUrl: DEFAULT_STOPS_URL,
+    apiUrl: sourceUrl,
     totalStops: stops.length,
     publicStops,
     privateStops,
@@ -140,11 +178,7 @@ export async function syncMobileStops(options = {}) {
     skippedInvalid,
     skippedUnknownAuthority
   }
-  writeFileSync(
-    path.join(outputDir, 'metadata.json'),
-    `${JSON.stringify(metadata, null, 2)}\n`,
-    'utf8'
-  )
+  writeFileSync(metadataPath, `${JSON.stringify(metadata, null, 2)}\n`, 'utf8')
 
   return metadata
 }
@@ -155,6 +189,12 @@ const isEntrypoint =
 if (isEntrypoint) {
   syncMobileStops()
     .then((metadata) => {
+      if (metadata.unchanged) {
+        console.log(
+          `Mobile stops unchanged (${metadata.totalStops} stops across ${metadata.authorityCount} authorities).`
+        )
+        return
+      }
       console.log(
         `Synced ${metadata.totalStops} mobile stops (${metadata.publicStops} public, ${metadata.privateStops} private) across ${metadata.authorityCount} authorities.`
       )

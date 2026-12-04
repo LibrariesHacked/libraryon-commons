@@ -118,6 +118,26 @@ test('syncMobileStops aborts before overwriting existing data when API returns t
       /Refusing to overwrite mobile stops/
     )
     assert.equal(readFileSync(stopsFile, 'utf8'), '[{"id":1}]\n')
+
+    const validStop = {
+      id: 42,
+      name: 'Village Hall',
+      local_authority_code: 'E10000008',
+      latitude: 50.82,
+      longitude: -3.19
+    }
+    const first = await syncMobileStops({
+      outputDir: tempDir,
+      rawStops: [validStop],
+      minExpected: 1
+    })
+    assert.equal(first.unchanged, undefined)
+    const second = await syncMobileStops({
+      outputDir: tempDir,
+      rawStops: [validStop],
+      minExpected: 1
+    })
+    assert.equal(second.unchanged, true)
   } finally {
     rmSync(tempDir, { recursive: true, force: true })
   }
