@@ -75,6 +75,11 @@ collection for their assigned service; general editors see all service collectio
 Most editorial updates involve keeping branch details, opening hours, and facilities accurate and up
 to date.
 
+> **Mobile library stops:** Mobile library stops and timetables cannot be edited in LibraryCommons.
+> They are brought in automatically from
+> [Mobile libraries: Opposite the willow tree](https://www.mobilelibraries.org). To update a mobile
+> route, vehicle, or stop timetable, update it there instead.
+
 1. In the left navigation menu, select **Libraries — \[your service name\]**.
 2. The collection lists branches belonging to that service. Select the library you want to update.
 3. Make your changes in the form fields.

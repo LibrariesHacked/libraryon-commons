@@ -98,6 +98,10 @@ Authority records hold service-wide information. Branch records hold details spe
 For example, a service's main catalogue belongs in **Library Authorities**, while a branch's
 telephone number belongs in **Libraries**.
 
+Mobile library stops are not editable in the CMS. Stop locations and timetables come from
+[Mobile libraries: Opposite the willow tree](https://www.mobilelibraries.org) and are updated
+automatically.
+
 ### Facilities and opening hours
 
 **Facilities and services** is a searchable multi-select. Separate Yes/No fields describe specific
