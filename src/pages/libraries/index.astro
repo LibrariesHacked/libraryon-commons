@@ -266,6 +266,7 @@ const initialResults = allSearchRecords.filter((record) => !record.closed).slice
           id="library-results-map"
           label="Matching library locations"
           emptyMessage="No mapped libraries match these filters."
+          showLegend={true}
         />
         <div class="library-results-column">
           <ul id="library-results" class="library-results">
@@ -817,7 +818,16 @@ const initialResults = allSearchRecords.filter((record) => !record.closed).slice
     closePanels()
   })
 
+  let distanceTimer = null
   distanceInput.addEventListener('input', () => {
+    selectedDistance = Number.parseInt(distanceInput.value, 10) || 5
+    distanceFilterActive = true
+    distanceValue.textContent = `${selectedDistance} ${form.dataset.milesSuffix}`
+    clearTimeout(distanceTimer)
+    distanceTimer = setTimeout(() => update(), 120)
+  })
+  distanceInput.addEventListener('change', () => {
+    clearTimeout(distanceTimer)
     selectedDistance = Number.parseInt(distanceInput.value, 10) || 5
     distanceFilterActive = true
     update()

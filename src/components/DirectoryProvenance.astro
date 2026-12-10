@@ -2,22 +2,14 @@
 import { formatDate, settings } from '../lib/site/siteHelpers.mjs'
 const { record } = Astro.props
 const copy = settings.ui.provenance
+const displayDate = record.reviewed_on || record.updated_on
 ---
 
-<p class="notice">
-  {record.updated_on && (
+<p class="notice directory-provenance">
+  {displayDate && (
     <>
-      {copy.updated_prefix}{' '}
-      <time datetime={record.updated_on}>{formatDate(record.updated_on)}</time>.{' '}
+      Updated <time datetime={displayDate}>{formatDate(displayDate)}</time>.{' '}
     </>
   )}
-  {record.reviewed_on ? (
-    <>
-      {copy.reviewed_prefix}{' '}
-      <time datetime={record.reviewed_on}>{formatDate(record.reviewed_on)}</time>.{' '}
-    </>
-  ) : !record.imported_on ? (
-    <>{copy.community_contributed} </>
-  ) : null}
   {copy.check_official}
 </p>

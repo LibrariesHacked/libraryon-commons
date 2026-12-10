@@ -9,7 +9,10 @@ import ShareButtons from '../components/ShareButtons.astro'
 import DirectoryLayout from '../layouts/DirectoryLayout.astro'
 import { libraries } from '../lib/directory/directoryLoader.mjs'
 import { mapLinks, nearbyLibraries } from '../lib/directory/geoHelpers.mjs'
-import { getUpcomingStopVisits } from '../lib/directory/mobileStopHelpers.mjs'
+import {
+  formatMobileStopTitle,
+  getUpcomingStopVisits
+} from '../lib/directory/mobileStopHelpers.mjs'
 import { generateMobileStopSchema } from '../lib/site/seoHelpers.mjs'
 import {
   canonicalInternalPath,
@@ -28,6 +31,7 @@ const timetableUrl = safeURL(stop.timetable)
 const externalUrl = safeURL(stop.externalUrl)
 const icsUrl = safeURL(stop.icsUrl)
 const pdfUrl = safeURL(stop.pdfUrl)
+const displayTitle = stop.displayName || formatMobileStopTitle(stop)
 const mobileLibrariesProject = 'Mobile libraries: Opposite the willow tree'
 
 const subtitle = [stop.address, stop.postcode].filter(Boolean).join(', ')
@@ -44,7 +48,7 @@ const canonicalUrl = Astro.site
 const mobileStopSchema = generateMobileStopSchema(stop, authority, canonicalUrl)
 
 const mapRecord = {
-  name: stop.name,
+  name: displayTitle,
   address: stop.address,
   postcode: stop.postcode,
   authorityName: authority?.name || stop.authorityName,
@@ -72,8 +76,8 @@ function formatVisitDate(dateStr) {
 ---
 
 <DirectoryLayout
-  title={stop.name}
-  description={`${stop.name} mobile library stop${subtitle ? ` at ${subtitle}` : ''}. ${stop.summary}.`}
+  title={displayTitle}
+  description={`${displayTitle} mobile library stop${subtitle ? ` at ${subtitle}` : ''}. ${stop.summary}.`}
   subtitle={subtitle}
   authority={authority}
   tags={tags}
@@ -248,8 +252,8 @@ function formatVisitDate(dateStr) {
     )}
 
     <ShareButtons
-      title={stop.name}
-      description={`${stop.name} mobile library stop. ${stop.summary}.`}
+      title={displayTitle}
+      description={`${displayTitle} mobile library stop. ${stop.summary}.`}
       heading="Share this stop"
     />
   </Fragment>

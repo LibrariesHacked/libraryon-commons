@@ -1,70 +1,97 @@
 ---
-/** @fileoverview Shared library/service contact links and localized summaries of known overdue fines. */
-import { ArrowUpRight, MapPin, Phone, Mail } from '@lucide/astro'
+/** @fileoverview Shared library/service contact details, spaced online action links, and overdue fine summary. */
+import {
+  ArrowUpRight,
+  BookOpen,
+  CreditCard,
+  Globe,
+  Mail,
+  MapPin,
+  Phone,
+  UserPlus
+} from '@lucide/astro'
 import { safeURL, settings } from '../lib/site/siteHelpers.mjs'
 import { fineSummary } from '../lib/directory/fineHelpers.mjs'
 const { record, address = '', fallbackWebsite = '' } = Astro.props
 const website = safeURL(record.website) || safeURL(fallbackWebsite)
+const catalogueUrl = safeURL(record.catalogue)
+const joinOnlineUrl = safeURL(record.joinOnline)
+const feesUrl = safeURL(record.feesUrl)
 const copy = settings.ui.directory
 const fines = fineSummary(record, copy)
+
+const hasDirectContact = Boolean(address || record.phone || record.email)
+const hasOnlineLinks = Boolean(website || catalogueUrl || joinOnlineUrl || feesUrl)
 ---
 
-<ul class="contact-list" aria-label={copy.contact_aria_label}>
-  {address && (
-    <li>
-      <MapPin size={18} aria-hidden="true" /> {address}
-    </li>
+<div class="contact-details" aria-label={copy.contact_aria_label}>
+  {hasDirectContact && (
+    <ul class="contact-list">
+      {address && (
+        <li>
+          <MapPin size={18} aria-hidden="true" />
+          <span>{address}</span>
+        </li>
+      )}
+      {record.phone && (
+        <li>
+          <Phone size={18} aria-hidden="true" />
+          <a href={`tel:${record.phone.replace(/[^+\d]/g, '')}`}>{record.phone}</a>
+        </li>
+      )}
+      {record.email && (
+        <li>
+          <Mail size={18} aria-hidden="true" />
+          <a href={`mailto:${record.email}`}>{record.email}</a>
+        </li>
+      )}
+    </ul>
   )}
-  {website && (
-    <li>
-      <a href={website}>
-        <ArrowUpRight size={18} aria-hidden="true" />
-        {copy.official_website}
-      </a>
-    </li>
+
+  {hasOnlineLinks && (
+    <ul class="contact-links">
+      {website && (
+        <li>
+          <a href={website} class="contact-action-link">
+            <Globe size={16} aria-hidden="true" />
+            <span>{copy.official_website}</span>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </a>
+        </li>
+      )}
+      {catalogueUrl && (
+        <li>
+          <a href={catalogueUrl} class="contact-action-link">
+            <BookOpen size={16} aria-hidden="true" />
+            <span>{copy.catalogue}</span>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </a>
+        </li>
+      )}
+      {joinOnlineUrl && (
+        <li>
+          <a href={joinOnlineUrl} class="contact-action-link">
+            <UserPlus size={16} aria-hidden="true" />
+            <span>{copy.join_online}</span>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </a>
+        </li>
+      )}
+      {feesUrl && (
+        <li>
+          <a href={feesUrl} class="contact-action-link">
+            <CreditCard size={16} aria-hidden="true" />
+            <span>{copy.fees_and_charges}</span>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </a>
+        </li>
+      )}
+    </ul>
   )}
-  {record.phone && (
-    <li>
-      <a href={`tel:${record.phone.replace(/[^+\d]/g, '')}`}>
-        <Phone size={18} aria-hidden="true" />
-        {record.phone}
-      </a>
-    </li>
-  )}
-  {record.email && (
-    <li>
-      <a href={`mailto:${record.email}`}>
-        <Mail size={18} aria-hidden="true" />
-        {record.email}
-      </a>
-    </li>
-  )}
-  {safeURL(record.catalogue) && (
-    <li>
-      <a href={safeURL(record.catalogue)}>
-        {copy.catalogue} <ArrowUpRight size={15} aria-hidden="true" />
-      </a>
-    </li>
-  )}
-  {safeURL(record.joinOnline) && (
-    <li>
-      <a href={safeURL(record.joinOnline)}>
-        {copy.join_online} <ArrowUpRight size={15} aria-hidden="true" />
-      </a>
-    </li>
-  )}
+
   {fines && (
-    <li>
-      <span>
-        {copy.overdue_fines}: {fines}
-      </span>
-    </li>
+    <p class="contact-fines muted">
+      {copy.overdue_fines}: {fines}
+    </p>
   )}
-  {safeURL(record.feesUrl) && (
-    <li>
-      <a href={safeURL(record.feesUrl)}>
-        {copy.fees_and_charges} <ArrowUpRight size={15} aria-hidden="true" />
-      </a>
-    </li>
-  )}
-</ul>
+</div>

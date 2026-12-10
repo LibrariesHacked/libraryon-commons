@@ -92,12 +92,7 @@ const librarySchema = generateLibrarySchema(library, authority, canonicalUrl)
     items={library.coLocated?.map((value) => facilityLabel(value))}
     initialVisible={8}
   />
-  {library.notes && (
-    <section class="detail-section library-notes-section">
-      <h2>{copy.library_notes}</h2>
-      <p>{library.notes}</p>
-    </section>
-  )}
+  {library.notes && <p class="notice library-note">{library.notes}</p>}
   {safeURL(library.virtualTourUrl) && (
     <section class="detail-section library-tour-section">
       <h2>{copy.virtual_tour}</h2>
@@ -114,6 +109,7 @@ const librarySchema = generateLibrarySchema(library, authority, canonicalUrl)
         summary={newsSummary}
         title={`News & Updates for ${library.name}`}
         subtitle="Stories mentioning this library in Public Libraries News."
+        compact={true}
       />
     </section>
   ) : (

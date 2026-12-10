@@ -72,14 +72,23 @@ export function nearbyLibraries(library, candidates, count = 5) {
     return []
   }
   const nearest = []
+  const cosLat = Math.max(0.1, Math.cos((library.latitude * Math.PI) / 180))
   for (const other of candidates) {
     if (other.id === library.id || other.permanentlyClosed) continue
-    if (
-      nearest.length === limit &&
-      Number.isFinite(other.latitude) &&
-      Math.abs(other.latitude - library.latitude) * 68.5 > nearest[limit - 1].miles
-    ) {
-      continue
+    if (nearest.length === limit) {
+      const maxMiles = nearest[limit - 1].miles
+      if (
+        Number.isFinite(other.latitude) &&
+        Math.abs(other.latitude - library.latitude) * 68.5 > maxMiles
+      ) {
+        continue
+      }
+      if (
+        Number.isFinite(other.longitude) &&
+        Math.abs(other.longitude - library.longitude) * 68.5 * cosLat > maxMiles
+      ) {
+        continue
+      }
     }
     const miles = distanceMiles(library, other)
     if (miles === null) continue

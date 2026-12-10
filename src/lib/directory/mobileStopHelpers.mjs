@@ -62,6 +62,15 @@ function uniqueStrings(values) {
   return out
 }
 
+export function formatMobileStopTitle(stop) {
+  const name = cleanString(stop?.name)
+  const community = cleanString(stop?.community)
+  if (!name) return community || 'Mobile library stop'
+  if (!community) return name
+  if (name.toLowerCase().includes(community.toLowerCase())) return name
+  return `${community} — ${name}`
+}
+
 /**
  * Convert a string into a URL-safe slug segment.
  * @param {string} text

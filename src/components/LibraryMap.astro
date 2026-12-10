@@ -8,7 +8,8 @@ const {
   id = `library-map-${crypto.randomUUID()}`,
   libraries = [],
   label = 'Library locations',
-  emptyMessage = 'No recorded library locations to show.'
+  emptyMessage = 'No recorded library locations to show.',
+  showLegend = false
 } = Astro.props
 const data = libraryMapFeatures(libraries, sitePath)
 ---
@@ -21,6 +22,26 @@ const data = libraryMapFeatures(libraries, sitePath)
   data-empty-message={emptyMessage}
 >
   <div class="library-map-canvas" data-map-canvas></div>
+  {showLegend && (
+    <div class="library-map-legend" aria-label="Map key">
+      <span class="library-map-legend-item">
+        <span class="library-map-legend-dot library-map-legend-dot--static" aria-hidden="true" />
+        <span>Static library</span>
+      </span>
+      <span class="library-map-legend-item">
+        <span class="library-map-legend-dot library-map-legend-dot--mobile" aria-hidden="true" />
+        <span>Mobile stop</span>
+      </span>
+      <span class="library-map-legend-item">
+        <span class="library-map-legend-dot library-map-legend-dot--mixed" aria-hidden="true" />
+        <span>Mixed cluster</span>
+      </span>
+      <span class="library-map-legend-item">
+        <span class="library-map-legend-dot library-map-legend-dot--search" aria-hidden="true" />
+        <span>Search location</span>
+      </span>
+    </div>
+  )}
   <p class="library-map-status" data-map-status role="status" hidden>
     Loading map...
   </p>
@@ -159,7 +180,7 @@ const data = libraryMapFeatures(libraries, sitePath)
       }, 300)
 
       try {
-        const { Map, NavigationControl, FullscreenControl, ScaleControl, Popup, setWorkerUrl } =
+        const { Map, NavigationControl, FullscreenControl, Popup, setWorkerUrl } =
           await import('maplibre-gl')
         if (!this.isConnected || signal.aborted) {
           clearTimeout(loadingTimer)
@@ -204,7 +225,6 @@ const data = libraryMapFeatures(libraries, sitePath)
         this.map = map
         map.addControl(new NavigationControl(), 'top-right')
         map.addControl(new FullscreenControl(), 'top-right')
-        map.addControl(new ScaleControl({ unit: 'imperial' }))
         map.on('error', () => {
           clearTimeout(loadingTimer)
           this.setStatus(
@@ -215,7 +235,10 @@ const data = libraryMapFeatures(libraries, sitePath)
           clearTimeout(loadingTimer)
           const colors = getComputedStyle(this)
           const primary = colors.getPropertyValue('--brand-primary').trim()
+          const forest = colors.getPropertyValue('--brand-forest').trim() || primary
           const berry = colors.getPropertyValue('--brand-berry').trim() || primary
+          const focus = colors.getPropertyValue('--focus').trim() || primary
+          const ink = colors.getPropertyValue('--ink').trim()
           const paper = colors.getPropertyValue('--paper').trim()
           const muted = colors.getPropertyValue('--muted').trim()
           map.addSource('libraries', {
@@ -223,7 +246,11 @@ const data = libraryMapFeatures(libraries, sitePath)
             data: this.data,
             cluster: true,
             clusterRadius: 45,
-            clusterMaxZoom: 13
+            clusterMaxZoom: 13,
+            clusterProperties: {
+              static_count: ['+', ['case', ['!=', ['get', 'kind'], 'mobile'], 1, 0]],
+              mobile_count: ['+', ['case', ['==', ['get', 'kind'], 'mobile'], 1, 0]]
+            }
           })
           map.addLayer({
             id: 'library-clusters',
@@ -231,7 +258,14 @@ const data = libraryMapFeatures(libraries, sitePath)
             source: 'libraries',
             filter: ['has', 'point_count'],
             paint: {
-              'circle-color': primary,
+              'circle-color': [
+                'case',
+                ['==', ['get', 'mobile_count'], 0],
+                primary,
+                ['==', ['get', 'static_count'], 0],
+                forest,
+                berry
+              ],
               'circle-radius': ['step', ['get', 'point_count'], 18, 100, 24],
               'circle-stroke-width': 2,
               'circle-stroke-color': paper
@@ -260,7 +294,7 @@ const data = libraryMapFeatures(libraries, sitePath)
                 ['get', 'closed'],
                 muted,
                 ['==', ['get', 'kind'], 'mobile'],
-                berry,
+                forest,
                 primary
               ],
               'circle-radius': 7,
@@ -268,19 +302,108 @@ const data = libraryMapFeatures(libraries, sitePath)
               'circle-stroke-color': paper
             }
           })
+          map.addLayer({
+            id: 'library-point-names',
+            type: 'symbol',
+            source: 'libraries',
+            minzoom: 13,
+            filter: ['!', ['has', 'point_count']],
+            layout: {
+              'text-field': ['get', 'name'],
+              'text-font': ['Noto Sans Regular'],
+              'text-size': 12,
+              'text-max-width': 12,
+              'text-anchor': 'bottom',
+              'text-offset': [0, -0.9],
+              'text-padding': 4
+            },
+            paint: {
+              'text-color': [
+                'case',
+                ['get', 'closed'],
+                muted,
+                ['==', ['get', 'kind'], 'mobile'],
+                forest,
+                primary
+              ],
+              'text-halo-color': paper,
+              'text-halo-width': 1.75
+            }
+          })
+          map.addLayer({
+            id: 'library-point-subtitles',
+            type: 'symbol',
+            source: 'libraries',
+            minzoom: 14,
+            filter: ['!', ['has', 'point_count']],
+            layout: {
+              'text-field': [
+                'case',
+                ['==', ['get', 'kind'], 'mobile'],
+                [
+                  'case',
+                  ['!=', ['get', 'mobileSummary'], ''],
+                  ['get', 'mobileSummary'],
+                  'Mobile stop'
+                ],
+                ['get', 'closed'],
+                'Closed',
+                'Static library'
+              ],
+              'text-font': ['Noto Sans Regular'],
+              'text-size': 10.5,
+              'text-max-width': 14,
+              'text-anchor': 'top',
+              'text-offset': [0, 0.9],
+              'text-padding': 4
+            },
+            paint: {
+              'text-color': muted,
+              'text-halo-color': paper,
+              'text-halo-width': 1.5
+            }
+          })
           map.addSource('search-location', {
             type: 'geojson',
             data: { type: 'FeatureCollection', features: [] }
+          })
+          map.addLayer({
+            id: 'search-location-ring',
+            type: 'circle',
+            source: 'search-location',
+            paint: {
+              'circle-color': 'transparent',
+              'circle-radius': 15,
+              'circle-stroke-width': 2.5,
+              'circle-stroke-color': ink
+            }
           })
           map.addLayer({
             id: 'search-location',
             type: 'circle',
             source: 'search-location',
             paint: {
-              'circle-color': colors.getPropertyValue('--brand-forest').trim(),
-              'circle-radius': 9,
-              'circle-stroke-width': 3,
+              'circle-color': focus,
+              'circle-radius': 6,
+              'circle-stroke-width': 2.5,
               'circle-stroke-color': paper
+            }
+          })
+          map.addLayer({
+            id: 'search-location-label',
+            type: 'symbol',
+            source: 'search-location',
+            layout: {
+              'text-field': 'Search location',
+              'text-font': ['Noto Sans Regular'],
+              'text-size': 11,
+              'text-offset': [0, 1.8],
+              'text-anchor': 'top'
+            },
+            paint: {
+              'text-color': ink,
+              'text-halo-color': paper,
+              'text-halo-width': 1.5
             }
           })
           map.on('click', 'library-clusters', async (event) => {
@@ -355,7 +478,7 @@ const data = libraryMapFeatures(libraries, sitePath)
 
       if (props.kind === 'mobile') {
         const mobileBadge = document.createElement('span')
-        mobileBadge.className = 'status-pill status-pill--rose'
+        mobileBadge.className = 'status-pill status-pill--green'
         const text = document.createElement('span')
         text.textContent = 'Mobile library stop'
         mobileBadge.append(text)
@@ -471,7 +594,7 @@ const data = libraryMapFeatures(libraries, sitePath)
 
       this.map.flyTo({
         center: [lng, lat],
-        zoom: 16,
+        zoom: 17,
         duration: prefersReduced ? 0 : 800,
         essential: true
       })
@@ -486,7 +609,9 @@ const data = libraryMapFeatures(libraries, sitePath)
           library.permanentlyClosed ||
           library.facilityOperated === 'Closed' ||
           library.facilityOperated === 'Facility Not Open'
-        )
+        ),
+        kind: library.kind === 'mobile' ? 'mobile' : 'library',
+        mobileSummary: library.mobileSummary || ''
       }
       this.showLibraryPopup(props, [lng, lat])
     }

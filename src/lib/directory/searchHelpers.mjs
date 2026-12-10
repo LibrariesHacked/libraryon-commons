@@ -197,15 +197,30 @@ function parseClockMinutes(hhmm) {
   return Number.parseInt(match[1], 10) * 60 + Number.parseInt(match[2], 10)
 }
 
-function isMobileVisitsOpenAt(visits, now = new Date()) {
-  if (!Array.isArray(visits) || !visits.length) return false
+let cachedUkMinute = -1
+let cachedUkParts = null
+
+function getUkDateAndMinutes(now = new Date()) {
+  const minuteBucket = Math.floor(now.getTime() / 60_000)
+  if (minuteBucket === cachedUkMinute && cachedUkParts) {
+    return cachedUkParts
+  }
   const parts = Object.fromEntries(
     UK_DATE_TIME_FORMATTER.formatToParts(now).map((part) => [part.type, part.value])
   )
-  const today = `${parts.year}-${parts.month}-${parts.day}`
   const hour = Number.parseInt(parts.hour === '24' ? '0' : parts.hour, 10)
   const minute = Number.parseInt(parts.minute, 10)
-  const currentMinutes = hour * 60 + minute
+  cachedUkMinute = minuteBucket
+  cachedUkParts = {
+    today: `${parts.year}-${parts.month}-${parts.day}`,
+    currentMinutes: hour * 60 + minute
+  }
+  return cachedUkParts
+}
+
+function isMobileVisitsOpenAt(visits, now = new Date()) {
+  if (!Array.isArray(visits) || !visits.length) return false
+  const { today, currentMinutes } = getUkDateAndMinutes(now)
 
   return visits.some((visit) => {
     const [date, arrival, departure] = String(visit || '').split('|')

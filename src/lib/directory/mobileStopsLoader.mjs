@@ -9,6 +9,7 @@ import { authorities, searchRecords } from './directoryLoader.mjs'
 import {
   buildStopVisitSlots,
   formatMobileScheduleSummary,
+  formatMobileStopTitle,
   mobileStopIcsUrl,
   mobileStopPdfUrl,
   mobileStopSlug,
@@ -84,11 +85,13 @@ for (const stop of Array.isArray(rawStops) ? rawStops : []) {
 
   const slug = mobileStopSlug(stop)
   const url = `/libraries/${authority.slug}/mobile/${slug}/`
+  const displayName = formatMobileStopTitle(stop)
   const summary = formatMobileScheduleSummary(stop)
   const slots = buildStopVisitSlots(stop)
 
   const enriched = {
     ...stop,
+    displayName,
     slug,
     url,
     summary,
@@ -115,7 +118,7 @@ for (const stop of Array.isArray(rawStops) ? rawStops : []) {
  * Search-index records for mobile library stops, shaped compatibly with canonical library searchRecords.
  */
 export const mobileSearchRecords = mobileStops.map((stop) => ({
-  name: stop.name,
+  name: stop.displayName || stop.name,
   url: stop.url,
   address: stop.address,
   postcode: stop.postcode,

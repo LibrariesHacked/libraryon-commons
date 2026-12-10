@@ -11,6 +11,7 @@ import path from 'node:path'
 import {
   buildStopVisitSlots,
   formatMobileScheduleSummary,
+  formatMobileStopTitle,
   formatRruleFrequency,
   getUpcomingStopVisits,
   isMobileStopOpenAt,
@@ -105,6 +106,11 @@ test('normalizeMobileStop and prepareMobileStops validate coordinates, GSS codes
   assert.equal(mobileStopIcsUrl(42), 'https://api.mobilelibraries.org/api/stops/42/ics')
   assert.equal(mobileStopPdfUrl(42), 'https://api.mobilelibraries.org/api/stops/42/pdf')
   assert.equal(formatMobileScheduleSummary(stop), 'Monday 12:40–13:00 · Every 2 weeks')
+  assert.equal(formatMobileStopTitle(stop), 'Broadhembury — Village Hall')
+  assert.equal(
+    formatMobileStopTitle({ name: 'Broadhembury Village Hall', community: 'Broadhembury' }),
+    'Broadhembury Village Hall'
+  )
   assert.equal(buildStopVisitSlots(stop)[0].frequency, 'Every 2 weeks')
 })
 
