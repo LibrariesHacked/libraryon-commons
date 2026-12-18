@@ -197,7 +197,7 @@ test('library pages reproduce operating model, map links and nearby libraries', 
     await import('../src/lib/directory/dataHelpers.mjs')
   const { mapLinks, nearbyLibraries } = await import('../src/lib/directory/geoHelpers.mjs')
   assert.equal(operatingModelLabel('Local Authority Run'), 'Local authority staffed')
-  assert.equal(operatingModelLabel('Independent Community'), 'Community-run')
+  assert.equal(operatingModelLabel('Independent Community'), 'Independent community library')
   const here = { id: 'a', address: '1 High Street', latitude: 51.5, longitude: -0.1 }
   const links = mapLinks(here)
   assert.ok(links.google.includes('query=library%201%20High%20Street'))
@@ -239,6 +239,7 @@ test('Library model encapsulates address, operatingModel, mapLinks, and nearby s
     type_of_library: 'LAL',
     status: 'Open'
   })
+
   assert.equal(library.address, '10 High Street')
   assert.equal(library.facilityOperated, 'Local Authority Run')
   assert.equal(library.operatingModel, 'Local authority staffed')
@@ -256,6 +257,13 @@ test('Library model encapsulates address, operatingModel, mapLinks, and nearby s
   const nearest = library.nearby([other])
   assert.equal(nearest.length, 1)
   assert.equal(nearest[0].library.id, 'test-2')
+})
+
+test('independent libraries have a distinct operating model label', () => {
+  const independent = new Library({ type_of_library: 'ICL', statutory: 'No' })
+  const community = new Library({ type_of_library: 'CRL', statutory: 'Yes' })
+  assert.equal(independent.operatingModel, 'Independent community library')
+  assert.equal(community.operatingModel, 'Community-run')
 })
 
 test('LibraryService model encapsulates authority fields and channels', () => {

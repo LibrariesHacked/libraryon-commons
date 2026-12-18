@@ -75,6 +75,11 @@ const librarySchema = generateLibrarySchema(library, authority, canonicalUrl)
         ` Expected reopening: ${formatDate(library.temporaryClosedUntil)}.`}
     </p>
   )}
+  {library.statutory === 'No' && (
+    <p class="notice library-note">
+      This library is not part of the local authority's statutory library service.
+    </p>
+  )}
   <LibraryMap
     libraries={[library]}
     label={`${library.name} location`}

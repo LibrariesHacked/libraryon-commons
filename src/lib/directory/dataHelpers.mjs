@@ -26,7 +26,7 @@ const operatingLabels = {
   'Local Authority Run': 'Local authority staffed',
   'Local Authority Run Unstaffed': 'Local authority run, unstaffed',
   'Community Run': 'Community-run',
-  'Independent Community': 'Community-run',
+  'Independent Community': 'Independent community library',
   Commissioned: 'Commissioned',
   'Temporary Closure': 'Temporarily closed',
   'Facility Not Open': 'Closed/Not open',

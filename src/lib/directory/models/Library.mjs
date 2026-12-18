@@ -5,6 +5,7 @@
 import { days, compactOpeningHours } from '../openingHoursHelpers.mjs'
 import { distanceMiles } from '../geoHelpers.mjs'
 import { formatSpecialHours } from '../specialHoursHelpers.mjs'
+import { operatingModelLabel } from '../dataHelpers.mjs'
 
 const operationMap = {
   LAL: 'Local Authority Run',
@@ -12,17 +13,6 @@ const operationMap = {
   CL: 'Commissioned',
   CRL: 'Community Run',
   ICL: 'Independent Community'
-}
-
-const operatingLabels = {
-  'Local Authority Run': 'Local authority staffed',
-  'Local Authority Run Unstaffed': 'Local authority run, unstaffed',
-  'Community Run': 'Community-run',
-  'Independent Community': 'Community-run',
-  Commissioned: 'Commissioned',
-  'Temporary Closure': 'Temporarily closed',
-  'Facility Not Open': 'Closed/Not open',
-  Closed: 'Permanently closed'
 }
 
 /**
@@ -217,7 +207,7 @@ export class Library {
    * @type {string}
    */
   get operatingModel() {
-    return operatingLabels[this.facilityOperated] || this.facilityOperated || ''
+    return operatingModelLabel(this.facilityOperated)
   }
 
   /**
