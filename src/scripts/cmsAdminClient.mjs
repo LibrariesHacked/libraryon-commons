@@ -10,7 +10,7 @@ import {
   registerDirectoryControls,
   prepareLibraryAuthority
 } from '../lib/cms/directoryControls.mjs'
-import { serializeSpecialHoursForSave } from '../lib/directory/specialHoursHelpers.mjs'
+import { prepareSpecialHoursForSave } from '../lib/directory/specialHoursHelpers.mjs'
 import authorityLookups from '../data/cms-lookups/authorities.json'
 import {
   directoryCollectionKind,
@@ -265,7 +265,9 @@ const initialize = async () => {
             }
           }
           if (kind === 'libraries' && 'special_hours' in input) {
-            input.special_hours = serializeSpecialHoursForSave(input.special_hours)
+            const specialHours = prepareSpecialHoursForSave(input.special_hours, input.notes)
+            input.special_hours = specialHours.specialHours
+            input.notes = specialHours.notes
           }
           const prepared = prepareDirectoryEdit(input, kind)
           validateEntrySave(prepared, collection, permissions)

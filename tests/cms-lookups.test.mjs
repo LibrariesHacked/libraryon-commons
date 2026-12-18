@@ -190,6 +190,18 @@ test('directory schema regeneration preserves the native authority lookup', (t) 
       .find(({ name }) => name === 'libraries')
       .fields.find(({ name }) => name === 'authority')
   assert.deepEqual(authorityField(regenerated), authorityField(config))
+  const libraryFields = (configuration) =>
+    configuration.collections.find(({ name }) => name === 'libraries').fields
+  for (const name of [
+    'unique_property_reference_number',
+    'temporary_closed_until',
+    'special_hours'
+  ]) {
+    assert.deepEqual(
+      libraryFields(regenerated).find((field) => field.name === name),
+      libraryFields(config).find((field) => field.name === name)
+    )
+  }
   assert.match(
     generatedConfig,
     /name: step_free_access[\s\S]*?options:\r?\n\s+- "Yes"\r?\n\s+- "No"\r?\n\s+- Partial/

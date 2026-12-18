@@ -37,8 +37,14 @@ export function registerSpecialHoursWidget(cms, { h, createClass, onValidationEr
           h(
             'p',
             { className: 'directory-control-help' },
-            'Add one row per time period. Add the same date again for split hours, or mark the date closed.'
+            'Add every affected date to change the live open/closed status. Add the same date again for split hours, or mark it closed all day. Notes alone do not change the status.'
           ),
+          notes &&
+            h(
+              'p',
+              { className: 'directory-control-help' },
+              'When dated hours are saved, these notes move to the general Notes field.'
+            ),
           parsed.invalid &&
             h(
               'p',

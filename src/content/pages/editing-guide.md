@@ -97,6 +97,8 @@ to date.
   has a remove button. Separate Yes/No fields cover specific facilities and accessibility features.
 - **Accessibility:** Confirm step-free access, accessible toilets, and hearing loop availability.
 - **Year opened:** This is optional. Leave it blank if the year is unknown.
+- **Unique Property Reference Number (UPRN):** Enter the building's actual UPRN if known; otherwise
+  leave it blank. Do not enter a placeholder. The form checks the format, not the property's identity.
 - **Opening hours and weekly totals:** Add staffed and unstaffed time periods for each day of the
   week, and update **Weekly staffed hours** / **Weekly total hours** when regular hours change.
 - **URL Slug:** Keep existing slugs unchanged. When adding a brand-new library branch, enter a
@@ -122,16 +124,17 @@ the directory's standard 24-hour format:
 
 ### Special hours
 
-Use **Special hours** for holiday dates or other one-off changes. The editor uses Google
-Business Profile-style periods:
+Use **Special hours** for holiday dates or other one-off changes. The editor saves dated periods in
+Google Business Profile spreadsheet format:
 
 1. Select **Add special date** and choose the date.
 2. For a full-day closure, select **Closed all day**. Otherwise enter the opening and closing times.
 3. For split hours, add the same date again and enter the next period.
 4. If a period closes after midnight, select the following date as its optional end date.
 
-Existing free-text notes are kept in **Other opening-hours notes**. You can leave that field blank
-when adding dated periods.
+Existing free-text notes are kept in **Other opening-hours notes** until dated periods are added;
+then they move to the general **Notes** field. Notes alone do not change the live open/closed
+status: add every affected date as a special period.
 
 ### How to close a library branch
 
@@ -148,11 +151,11 @@ To record a permanent closure:
    ensures the building remains accurately geocoded and identifiable on historical maps.
 4. Select **Publish**.
 
-> **Temporary closures:** If a library is closed for refurbishment, repairs, or short-term
-> redevelopment, set **Status** to **Closed (temporary)**, set **Temporary closure expected
+> **Significant closures:** If a library is closed for a significant or indefinite period, set
+> **Status** to **Closed (temporary)**, set **Temporary closure expected
 > reopening** if a reopening date is known, and leave **Year closed** blank. You can also add a
-> short note in **Other opening-hours notes** under **Special hours** explaining any interim service
-> arrangements.
+> short note in **Notes** explaining any interim service arrangements. Update the status and reopening date when the library reopens; the date does not
+> automatically change the status.
 
 ## Update library authority details
 

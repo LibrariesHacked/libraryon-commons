@@ -98,6 +98,10 @@ Authority records hold service-wide information. Branch records hold details spe
 For example, a service's main catalogue belongs in **Library Authorities**, while a branch's
 telephone number belongs in **Libraries**.
 
+The UPRN is optional. Enter the building's actual reference if known; leave it blank rather than
+entering a placeholder. Editor-supplied UPRNs are checked for format, not verified against a
+property database.
+
 Mobile library stops are not editable in the CMS. Stop locations and timetables come from
 [Mobile libraries: Opposite the willow tree](https://www.mobilelibraries.org) and are updated
 automatically.
@@ -119,9 +123,12 @@ closing times as separate periods:
 The form checks that sessions are valid, in order and do not overlap. Use **Special hours** for
 one-off changes: add a date, mark it **Closed all day** or enter its hours. Add the same date again
 for split hours. Set the optional end date to the following day when a period closes after midnight.
-The dated periods follow the Google Business Profile special-hours format, and existing free-text
-notes are preserved. A branch's overall **Status** is separate from its daily schedule. **Year
-opened** is optional; leave it blank if unknown.
+Add every affected date: free-text notes are displayed but do not change live opening status.
+Dated periods are saved in Google Business Profile's spreadsheet format. Existing opening-hours
+notes stay in place until dated periods are added, when they move to the general **Notes** field.
+For significant or indefinite closures, set **Status** to **Closed (temporary)** and provide an
+expected reopening date if known. Update both fields when the library reopens; the date does not
+automatically reopen it. **Year opened** is optional; leave it blank if unknown.
 
 Fine amounts are in pounds per selected fine interval. Zero means fine-free; blank means unknown.
 

@@ -11,9 +11,18 @@ import {
   authorities as currentAuthorities
 } from '../src/lib/directory/directoryLoader.mjs'
 import assert from 'node:assert/strict'
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
+import {
+  readFileSync,
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  copyFileSync,
+  rmSync,
+  existsSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { jsonRecordFiles } from '../src/lib/directory/recordFiles.mjs'
 import { gunzipSync } from 'node:zlib'
@@ -144,6 +153,7 @@ test('CSV exports preserve schema columns, types, quoted values and explicit val
     type_of_library: 'LAL',
     latitude: 51.5,
     unique_property_reference_number: 100000000001,
+    special_hours: '2026-12-25: x, 2026-12-26: 10:00-13:00',
     notes: 'First line\nSecond line'
   })
   const records = [
@@ -159,6 +169,7 @@ test('CSV exports preserve schema columns, types, quoted values and explicit val
   assert.equal(rows.length, 2)
   assert.equal(rows[0].library_name, data.library_name)
   assert.equal(rows[0].notes, data.notes)
+  assert.equal(rows[0].special_hours, data.special_hours)
   assert.equal(rows[0].latitude, '51.5')
   assert.equal(rows[0].unique_property_reference_number, '100000000001')
   assert.equal(rows[0].monday_staffed_hours, '')
@@ -707,40 +718,15 @@ test('LibraryOn hours separate staffed, volunteer and self-service without chang
   assert.throws(() => createDirectory([], [record]), /hours-format/)
 })
 
-test('live schema records validate and substantiate each newly added UPRN', () => {
-  const baseline = JSON.parse(
-    gunzipSync(readFileSync('migration/directory/libraryon-baseline.json.gz'))
-  )
-  const baselineLibraries = new Map(
-    baseline.libraries.map(({ record }) => [String(record.source_id ?? record.id), record])
-  )
-  const report = JSON.parse(readFileSync('migration/directory/report.json', 'utf8'))
-  const lookups = JSON.parse(readFileSync('migration/directory/lookups.json', 'utf8'))
+test('live schema records validate without migration lookup evidence', () => {
   for (const kind of ['libraries', 'authorities']) {
     for (const file of jsonRecordFiles(`src/content/${kind}`)) {
-      const migrated = JSON.parse(readFileSync(`src/content/${kind}/${file}`, 'utf8'))
-      validateRecord(migrated, kind)
-      if (kind !== 'libraries') continue
-
-      const migratedData = migrated.data || migrated
-      const uprn =
-        migratedData.unique_property_reference_number ??
-        migratedData['Unique property reference number']
-      const sourceRecord = baselineLibraries.get(String(migrated.source_id))
-      if (uprn && sourceRecord && !sourceRecord.uprn) {
-        const evidence = uprnEvidence(
-          { data: migratedData },
-          { postcode: migratedData.postcode || migratedData.Postcode, record: sourceRecord },
-          lookups
-        )
-        assert.ok(evidence.accepted, `${file}: ${evidence.reason}`)
-        assert.equal(lookups.uprns[uprn].product, 'nsul')
-      }
-      if ((migratedData.status || migratedData.Status) === 'Open')
+      const record = JSON.parse(readFileSync(`src/content/${kind}/${file}`, 'utf8'))
+      validateRecord(record, kind)
+      const data = record.data || record
+      if (kind === 'libraries' && (data.status || data.Status) === 'Open')
         assert.equal(
-          migratedData.year_closed !== undefined
-            ? migratedData.year_closed
-            : migratedData['Year closed'],
+          data.year_closed !== undefined ? data.year_closed : data['Year closed'],
           null,
           file
         )
@@ -749,11 +735,72 @@ test('live schema records validate and substantiate each newly added UPRN', () =
   const niAuthority = JSON.parse(
     readFileSync('src/content/authorities/northern-ireland.json', 'utf8')
   )
-  validateRecord(niAuthority, 'authorities')
   const niData = niAuthority.data || niAuthority
   assert.equal(niData.local_authority || niData['Local authority'], 'Northern Ireland')
   assert.equal(niData.local_authority_code || niData['Local authority code'], 'N92000002')
   assert.equal(niData.operating_organisation || niData['Operating organisation'], 'Libraries NI')
+})
+
+test('editor-supplied UPRNs need no historical lookup entry', (context) => {
+  const root = mkdtempSync(join(tmpdir(), 'editor-uprn-'))
+  context.after(() => rmSync(root, { recursive: true, force: true }))
+  const libraries = join(root, 'src/content/libraries/doncaster')
+  const authorities = join(root, 'src/content/authorities')
+  const migration = join(root, 'migration/directory')
+  mkdirSync(libraries, { recursive: true })
+  mkdirSync(authorities, { recursive: true })
+  mkdirSync(migration, { recursive: true })
+  for (const name of ['libraryon-baseline.json.gz', 'report.json', 'lookups.json']) {
+    copyFileSync(`migration/directory/${name}`, join(migration, name))
+  }
+  const record = JSON.parse(
+    readFileSync('src/content/libraries/doncaster/bawtry-community-library.json', 'utf8')
+  )
+  record.unique_property_reference_number = 123456789012
+  const lookups = JSON.parse(readFileSync('migration/directory/lookups.json', 'utf8'))
+  assert.equal(lookups.uprns[record.unique_property_reference_number], undefined)
+  assert.doesNotThrow(() => prepareDirectoryEdit(record, 'libraries'))
+  writeFileSync(join(libraries, 'bawtry-community-library.json'), JSON.stringify(record))
+  writeFileSync(
+    join(authorities, 'northern-ireland.json'),
+    readFileSync('src/content/authorities/northern-ireland.json')
+  )
+  const env = { ...process.env }
+  delete env.NODE_TEST_CONTEXT
+  const result = spawnSync(
+    process.execPath,
+    ['--test', '--test-name-pattern=^live schema records validate', fileURLToPath(import.meta.url)],
+    { cwd: root, encoding: 'utf8', env }
+  )
+  assert.equal(result.status, 0, result.stderr || result.stdout || result.error?.message)
+  assert.match(result.stdout, /live schema records validate/)
+})
+
+test('migration UPRN additions are supported by the recorded lookup evidence', () => {
+  const baseline = JSON.parse(
+    gunzipSync(readFileSync('migration/directory/libraryon-baseline.json.gz'))
+  )
+  const baselineLibraries = new Map(baseline.libraries.map(({ record }) => [record.id, record]))
+  const report = JSON.parse(readFileSync('migration/directory/report.json', 'utf8'))
+  const lookups = JSON.parse(readFileSync('migration/directory/lookups.json', 'utf8'))
+  const postcodes = new Map(
+    report.changes.filter(({ field }) => field === 'Postcode').map(({ id, after }) => [id, after])
+  )
+  const changes = report.changes.filter(
+    ({ field, after }) => field === 'Unique property reference number' && after != null
+  )
+  assert.ok(changes.length > 0)
+  for (const { id, after } of changes) {
+    const sourceRecord = baselineLibraries.get(id)
+    assert.ok(sourceRecord, `${id}: missing baseline record`)
+    const evidence = uprnEvidence(
+      { data: { unique_property_reference_number: after } },
+      { postcode: postcodes.get(id) ?? sourceRecord.postcode, record: sourceRecord },
+      lookups
+    )
+    assert.ok(evidence.accepted, `${id}: ${evidence.reason}`)
+    assert.equal(lookups.uprns[after].product, 'nsul')
+  }
   assert.ok(report.summary.filledUprns > 0)
   for (const added of report.added) {
     assert.ok(added.yearClosed)

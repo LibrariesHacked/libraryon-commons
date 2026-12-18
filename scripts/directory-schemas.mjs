@@ -168,6 +168,8 @@ export function updateDirectoryCms(root = new URL('../', import.meta.url)) {
       if (field.format === 'email') result.hint = 'Email address, e.g. library@example.gov.uk.'
       if (fieldName === 'phone_number') result.hint = 'Include the area code and any extension.'
       const shortHints = {
+        unique_property_reference_number:
+          'Optional. Enter the building’s actual UPRN if known; otherwise leave blank. Do not enter a placeholder.',
         local_authority_code: 'Nine-character GSS code, e.g. E08000003.',
         operating_organisation: 'Organisation running the service, if different from the council.',
         consortium: 'Shared partnership, e.g. LibrariesWest or The Libraries Consortium.',
@@ -175,10 +177,11 @@ export function updateDirectoryCms(root = new URL('../', import.meta.url)) {
           'Separate resources with semicolons, e.g. Findmypast; BFI Replay.',
         automated_access_system: 'Self-service access system, e.g. Open+.',
         special_hours:
-          'Add dated periods, mark full-day closures or set a next-day end date; existing notes are preserved.',
+          'Add each affected date below. Notes alone do not change the live open/closed status.',
         member_wifi: 'Whether Wi-Fi is available to registered members.',
         type_of_library: 'How the library is run.',
-        temporary_closed_until: 'Expected reopening date.',
+        temporary_closed_until:
+          'Expected reopening date, if known. This date alone does not change the live opening status.',
         library_management_system_supplier: 'Supplier of the library management software.',
         library_management_system: 'Library management software name.',
         online_catalogue_system: 'Catalogue or discovery software name.',

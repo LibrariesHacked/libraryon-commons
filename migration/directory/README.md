@@ -71,7 +71,7 @@ The local root archives are ignored by Git and streamed without full extraction:
 
 [lookups.json](lookups.json) retains only relevant rows, archive hashes, entry paths, CSV row numbers, and lookup outcomes. The initial scan located 5,422 of 5,424 requested postcodes (including 69 terminated codes), and 2,164 of 2,388 candidate UPRNs. Missing entries remain unresolved. Absence from NSUL is not proof that a building never existed, particularly for historical or uncovered records.
 
-A new UPRN requires a strong unambiguous source/building match, an exact NSUL postcode association, a current ONSPD postcode, and an NSUL property point within 100 metres of the independent LibraryOn point. Conflicting UPRN candidates are withheld. Duplicated new UPRN claims are withdrawn rather than arbitrarily assigned. Original LibraryOn UPRNs are retained and separately audited.
+During migration, a new UPRN required a strong unambiguous source/building match, an exact NSUL postcode association, a current ONSPD postcode, and an NSUL property point within 100 metres of the independent LibraryOn point. Conflicting UPRN candidates were withheld. Duplicated new UPRN claims were withdrawn rather than arbitrarily assigned. Original LibraryOn UPRNs are retained and separately audited. Subsequent editor-supplied UPRNs are schema-validated but do not require an entry in this historical lookup cache.
 
 NSUL grid points are transformed with `proj4` and the standard OSGB36 seven-parameter Helmert transformation. This is approximate, not a survey-grade OSTN15 transformation. The distance is corroborating evidence, never a substitute for address identity. ONSPD postcode centroids are not used as library building locations.
 
@@ -123,7 +123,7 @@ Historical LMS/catalogue hints (511 items) and ebook/audiobook supplier hints (4
 
 After these decisions, 456 audit items remain open: 390 unconfirmed UPRN candidates, 48 non-null postcode problems, nine invalid opening-hour sessions, three authority-name differences, three original UPRN confirmations, and three historical postcode corrections. These are audit-item counts, not distinct-library counts. Replays apply the same explicit decisions; removing a policy makes its corresponding checks eligible for review again.
 
-Prioritize the remaining UPRN/postcode problems and invalid hours. The unmatched-building backlog is deferred, and the historical supplier/software hints are audit-only. Required-field gaps still need actual source evidence, not placeholder values. The test suite verifies all original IDs/routes/dates, every accepted new UPRN's ONS evidence, schema validation, and overwrite protection.
+Prioritize the remaining UPRN/postcode problems and invalid hours. The unmatched-building backlog is deferred, and the historical supplier/software hints are audit-only. Required-field gaps still need actual source evidence, not placeholder values. The test suite verifies all original IDs/routes/dates, recorded migration UPRN evidence, schema validation, and overwrite protection.
 
 ### Reconciled Overrides And Closure Rules (November 2026)
 

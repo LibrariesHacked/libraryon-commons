@@ -23,7 +23,9 @@ import { prepareDirectoryEdit } from '../src/lib/directory/schemaHelpers.mjs'
 import { Library } from '../src/lib/directory/models/Library.mjs'
 import {
   formatSpecialHours,
+  evaluateSpecialHoursForDate,
   parseSpecialHours,
+  prepareSpecialHoursForSave,
   serializeSpecialHoursDraft,
   serializeSpecialHoursForSave
 } from '../src/lib/directory/specialHoursHelpers.mjs'
@@ -186,6 +188,12 @@ test('directory forms use one authority picker, fixed facilities and native date
   assert.equal(date.widget, 'datetime')
   assert.equal(date.time_format, false)
   assert.equal(date.format, 'YYYY-MM-DD')
+  assert.match(date.hint, /does not change the live opening status/)
+  assert.match(library.fields.find(({ name }) => name === 'special_hours').hint, /Notes alone/)
+  assert.match(
+    library.fields.find(({ name }) => name === 'unique_property_reference_number').hint,
+    /leave blank/i
+  )
   for (const collection of ['libraries', 'authorities']) {
     const schema = JSON.parse(
       readFileSync(
@@ -248,10 +256,7 @@ test('directory forms require names and enforce strict lowercase slugs', () => {
     ''
   )
   assert.equal(validateSpecialHoursControl(singleDigitSpecial).error, false)
-  assert.equal(
-    JSON.parse(serializeSpecialHoursForSave(singleDigitSpecial)).specialHourPeriods[0].openTime,
-    '09:00'
-  )
+  assert.equal(serializeSpecialHoursForSave(singleDigitSpecial), '2026-12-26: 09:00-13:00')
 })
 
 test('adding a daily-hours period displays a new editable row', () => {
@@ -358,30 +363,12 @@ test('special hours preserve legacy notes and serialize dated periods in Google 
     legacy
   )
   assert.equal(validateSpecialHoursControl(draft).error, false)
-  const saved = serializeSpecialHoursForSave(draft)
-  assert.deepEqual(JSON.parse(saved), {
-    specialHourPeriods: [
-      { startDate: { year: 2026, month: 12, day: 25 }, isClosed: true },
-      {
-        startDate: { year: 2026, month: 12, day: 26 },
-        openTime: '10:00',
-        closeTime: '13:00'
-      },
-      {
-        startDate: { year: 2026, month: 12, day: 26 },
-        openTime: '14:00',
-        closeTime: '17:00'
-      },
-      {
-        startDate: { year: 2026, month: 12, day: 27 },
-        endDate: { year: 2026, month: 12, day: 28 },
-        openTime: '22:00',
-        closeTime: '02:00'
-      }
-    ],
-    notes: legacy
-  })
-  assert.match(formatSpecialHours(saved), /Closed on bank holidays/)
+  const { specialHours: saved, notes } = prepareSpecialHoursForSave(draft, 'Existing note')
+  assert.equal(notes, `Existing note\n\n${legacy}`)
+  assert.equal(
+    saved,
+    '2026-12-25: x, 2026-12-26: 10:00-13:00, 2026-12-26: 14:00-17:00, 2026-12-27: 22:00-02:00'
+  )
   assert.match(formatSpecialHours(saved), /25 December 2026: Closed/)
   assert.match(formatSpecialHours(saved), /26 December 2026: 10:00–13:00, 14:00–17:00/)
   assert.match(
@@ -389,6 +376,24 @@ test('special hours preserve legacy notes and serialize dated periods in Google 
     /27 December 2026: 22:00–02:00 \(until 28 December 2026\)/
   )
   assert.equal(serializeSpecialHoursForSave(legacy), legacy)
+  assert.deepEqual(prepareSpecialHoursForSave(legacy, 'Existing note'), {
+    specialHours: legacy,
+    notes: 'Existing note'
+  })
+  assert.equal(prepareSpecialHoursForSave(draft, legacy).notes, legacy)
+  assert.equal(
+    prepareSpecialHoursForSave(draft, `${legacy}\nMore details`).notes,
+    `${legacy}\nMore details`
+  )
+  const oldJson = JSON.stringify({
+    specialHourPeriods: [{ startDate: { year: 2026, month: 12, day: 25 }, isClosed: true }],
+    notes: legacy
+  })
+  assert.deepEqual(prepareSpecialHoursForSave(oldJson, null), {
+    specialHours: '2026-12-25: x',
+    notes: legacy
+  })
+  assert.throws(() => serializeSpecialHoursForSave(draft), /Move opening-hours notes/)
   assert.equal(new Library({ special_hours: saved }).openingTimesNotes, formatSpecialHours(saved))
   assert.equal(
     validateSpecialHoursControl(serializeSpecialHoursDraft([{ date: '', isClosed: true }], ''))
@@ -424,12 +429,43 @@ test('special hours preserve legacy notes and serialize dated periods in Google 
         endDate: '2026-12-27',
         isClosed: false,
         openTime: '00:00',
-        closeTime: '00:00'
+        closeTime: '00:01'
       }
     ],
     ''
   )
-  assert.match(validateSpecialHoursControl(tooLong).error.message, /less than 24 hours/)
+  assert.match(validateSpecialHoursControl(tooLong).error.message, /at most 24 hours/)
+})
+
+test('Google spreadsheet hours support midnight, 24-hour days and overnight periods', () => {
+  const spreadsheet =
+    '2026-12-24: 09:00 AM-01:00 PM, 2026-12-25: X, 2026-12-26: 00:00-00:00, 2026-12-27: 22:00-02:00'
+  assert.equal(validateSpecialHoursControl(spreadsheet).error, false)
+  assert.equal(
+    serializeSpecialHoursForSave(spreadsheet),
+    '2026-12-24: 09:00-13:00, 2026-12-25: x, 2026-12-26: 00:00-24:00, 2026-12-27: 22:00-02:00'
+  )
+  assert.equal(evaluateSpecialHoursForDate(spreadsheet, '2026-12-25', 600).isOpen, false)
+  assert.equal(evaluateSpecialHoursForDate(spreadsheet, '2026-12-26', 1439).isOpen, true)
+  assert.equal(evaluateSpecialHoursForDate(spreadsheet, '2026-12-28', 60).isOpen, true)
+  assert.equal(evaluateSpecialHoursForDate(spreadsheet, '2026-12-28', 120), null)
+  assert.equal(
+    validateSpecialHoursControl('2026-12-25: x, not a date').error.message.includes(
+      'could not be read'
+    ),
+    true
+  )
+  const overnight = serializeSpecialHoursDraft(
+    [{ date: '2026-12-27', endDate: '2026-12-28', openTime: '19:00', closeTime: '17:00' }],
+    ''
+  )
+  const split = serializeSpecialHoursForSave(overnight)
+  assert.equal(split, '2026-12-27: 19:00-00:00, 2026-12-28: 00:00-17:00')
+  assert.equal(evaluateSpecialHoursForDate(split, '2026-12-28', 18 * 60).isOpen, false)
+  assert.equal(
+    formatSpecialHours('2026-12-31: x, 2027-01-01: x, 2027-01-02: x'),
+    '31 December 2026 – 2 January 2027: Closed'
+  )
 })
 
 test('optional year validation accepts blanks and rejects invalid years', () => {

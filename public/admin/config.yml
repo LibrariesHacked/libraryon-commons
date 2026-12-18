@@ -1678,7 +1678,7 @@ collections:
         label: Unique Property Reference Number (UPRN)
         widget: number
         required: false
-        hint: Unique property reference number for the building unit the library is located in
+        hint: Optional. Enter the building’s actual UPRN if known; otherwise leave blank. Do not enter a placeholder.
         value_type: int
         min: 1
         max: 999999999999
@@ -1757,7 +1757,7 @@ collections:
         label: Temporary closure expected reopening
         widget: datetime
         required: false
-        hint: Expected reopening date.
+        hint: Expected reopening date, if known. This date alone does not change the live opening status.
         format: YYYY-MM-DD
         date_format: YYYY-MM-DD
         time_format: false
@@ -1835,7 +1835,7 @@ collections:
         label: Special hours
         widget: directory-special-hours
         required: false
-        hint: Add dated periods, mark full-day closures or set a next-day end date; existing notes are preserved.
+        hint: Add each affected date below. Notes alone do not change the live open/closed status.
       - name: weekly_staffed_hours
         label: Weekly staffed hours
         widget: number

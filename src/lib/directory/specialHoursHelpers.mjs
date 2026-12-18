@@ -1,19 +1,23 @@
-/** @fileoverview Google Business Profile-compatible special-hours periods and legacy notes. */
+/** @fileoverview Google spreadsheet special-hours periods and legacy notes. */
 
 const draftKey = '__librarycommonsSpecialHoursDraft'
 
 /**
- * Normalize a 24-hour time string (accepting single-digit hours like "9:00" or dot separators like "09.30")
- * into canonical "HH:MM" format, or return null when invalid.
+ * Normalize a 12- or 24-hour time string to HH:MM, or return null when invalid.
  * @param {unknown} time - Candidate time string.
  * @param {boolean} [closing=false] - Whether 24:00 is permitted as a midnight closing bound.
  * @returns {string|null} Canonical HH:MM string or null.
  */
 function normalizeSpecialTime(time, closing = false) {
   if (typeof time !== 'string') return null
-  const match = time.trim().match(/^(\d{1,2})[:.](\d{2})$/)
+  const match = time.trim().match(/^(\d{1,2})[:.](\d{2})\s*(am|pm)?$/i)
   if (!match) return null
-  const [, hour, minute] = match.map(Number)
+  let hour = Number(match[1])
+  const minute = Number(match[2])
+  if (match[3]) {
+    if (hour < 1 || hour > 12) return null
+    hour = (hour % 12) + (match[3].toLowerCase() === 'pm' ? 12 : 0)
+  }
   if (hour > 24 || minute > 59 || (hour === 24 && minute !== 0) || (!closing && hour === 24)) {
     return null
   }
@@ -56,6 +60,43 @@ function isoDate(value) {
   return dateParts(result) ? result : ''
 }
 
+function nextDate(value) {
+  const parts = dateParts(value)
+  if (!parts) return ''
+  const date = new Date(0)
+  date.setUTCHours(0, 0, 0, 0)
+  date.setUTCFullYear(parts.year, parts.month - 1, parts.day + 1)
+  return isoDate({
+    year: date.getUTCFullYear(),
+    month: date.getUTCMonth() + 1,
+    day: date.getUTCDate()
+  })
+}
+
+function parseSpreadsheetPeriods(text) {
+  if (!/^\s*\d{4}-\d{1,2}-\d{1,2}\s*:/.test(text)) return null
+  const periods = []
+  for (const entry of text.split(',')) {
+    const match = entry
+      .trim()
+      .match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s*:\s*(?:([xX])|(.+?)\s*-\s*(.+))$/)
+    if (!match) return { periods: [], notes: text, invalid: true }
+    const date = isoDate({ year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) })
+    if (!date) return { periods: [], notes: text, invalid: true }
+    if (match[4]) {
+      periods.push({ date, isClosed: true })
+      continue
+    }
+    const openTime = normalizeSpecialTime(match[5])
+    let closeTime = normalizeSpecialTime(match[6], true)
+    if (!openTime || !closeTime) return { periods: [], notes: text, invalid: true }
+    if (closeTime === '00:00') closeTime = '24:00'
+    const endDate = closeTime <= openTime ? nextDate(date) : ''
+    periods.push({ date, endDate, isClosed: false, openTime, closeTime })
+  }
+  return { periods, notes: '', invalid: false }
+}
+
 /**
  * Convert stored special-hours text into editor rows, preserving older free-text notes.
  * @param {string|null|undefined} value - Existing schema-compatible field value.
@@ -68,7 +109,7 @@ export function parseSpecialHours(value) {
   try {
     parsed = JSON.parse(text)
   } catch {
-    return { periods: [], notes: text, invalid: false }
+    return parseSpreadsheetPeriods(text) || { periods: [], notes: text, invalid: false }
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { periods: [], notes: text, invalid: false }
@@ -119,7 +160,7 @@ export function serializeSpecialHoursDraft(periods, notes) {
 
 /**
  * Validate dated special-hour periods, including same-day overlaps and Google-compatible times.
- * @param {string|null|undefined} value - Draft, Google-compatible JSON, or legacy note.
+ * @param {string|null|undefined} value - Draft, spreadsheet text, legacy JSON, or legacy note.
  * @returns {{error: false|{message: string}}} Decap control validation result.
  */
 export function validateSpecialHours(value) {
@@ -167,9 +208,11 @@ export function validateSpecialHours(value) {
       return hour * 60 + minute
     }
     const start = startDay * 1440 + minutes(normalizedOpen)
-    const end = endDay * 1440 + minutes(normalizedClose)
-    if (end <= start || end - start >= 1440) {
-      return { error: { message: 'Each special-hours period must last less than 24 hours.' } }
+    const closeMinutes =
+      endDay === startDay && normalizedClose === '00:00' ? 1440 : minutes(normalizedClose)
+    const end = endDay * 1440 + closeMinutes
+    if (end <= start || end - start > 1440) {
+      return { error: { message: 'Each special-hours period must last at most 24 hours.' } }
     }
     intervals.push({ start, end, closed: false })
   }
@@ -186,9 +229,9 @@ export function validateSpecialHours(value) {
 }
 
 /**
- * Convert editor rows to a Google Business Profile SpecialHours JSON value before saving.
+ * Convert editor rows to a Google Business Profile spreadsheet value before saving.
  * @param {string|null|undefined} value - Editor value or an existing plain-text note.
- * @returns {string|null} Google-compatible period JSON, preserved note, or null.
+ * @returns {string|null} Spreadsheet text, preserved legacy note, or null.
  * @throws {Error} When a dated period is incomplete or invalid.
  */
 export function serializeSpecialHoursForSave(value) {
@@ -197,17 +240,38 @@ export function serializeSpecialHoursForSave(value) {
   if (!periods.length) return notes || null
   const validation = validateSpecialHours(value)
   if (validation.error) throw new Error(validation.error.message)
-  const specialHourPeriods = periods.map(({ date, endDate, isClosed, openTime, closeTime }) => ({
-    startDate: dateParts(date),
-    ...(isClosed
-      ? { isClosed: true }
-      : {
-          ...(endDate && endDate !== date ? { endDate: dateParts(endDate) } : {}),
-          openTime: normalizeSpecialTime(openTime, false),
-          closeTime: normalizeSpecialTime(closeTime, true)
-        })
-  }))
-  return JSON.stringify({ specialHourPeriods, ...(notes ? { notes } : {}) })
+  if (notes) throw new Error('Move opening-hours notes to Notes before saving dated hours.')
+  return periods
+    .flatMap(({ date, endDate, isClosed, openTime, closeTime }) => {
+      if (isClosed) return [`${date}: x`]
+      const opens = normalizeSpecialTime(openTime)
+      const closes = normalizeSpecialTime(closeTime, true)
+      if (endDate && endDate !== date && closes > '12:00' && closes !== '24:00') {
+        return [`${date}: ${opens}-00:00`, `${endDate}: 00:00-${closes}`]
+      }
+      return [`${date}: ${opens}-${closes}`]
+    })
+    .join(', ')
+}
+
+/**
+ * Preserve legacy opening-hours notes when saving dated spreadsheet periods.
+ * @param {string|null|undefined} value - Editor value.
+ * @param {string|null|undefined} generalNotes - Existing public notes.
+ * @returns {{specialHours: string|null, notes: string|null|undefined}} Prepared fields.
+ */
+export function prepareSpecialHoursForSave(value, generalNotes) {
+  const { periods, notes, invalid } = parseSpecialHours(value)
+  if (invalid) throw new Error('Special hours could not be read. Remove and re-enter the dates.')
+  if (!periods.length) {
+    return { specialHours: serializeSpecialHoursForSave(value), notes: generalNotes }
+  }
+  const specialHours = serializeSpecialHoursForSave(serializeSpecialHoursDraft(periods, ''))
+  const combinedNotes =
+    notes && !generalNotes?.includes(notes)
+      ? [generalNotes, notes].filter(Boolean).join('\n\n')
+      : generalNotes
+  return { specialHours, notes: combinedNotes }
 }
 
 /**
@@ -222,7 +286,7 @@ export function formatSpecialHours(value) {
   const byDate = new Map()
   for (const period of periods) {
     const date = period.date
-    const sameDate = byDate.get(date) || []
+    const sameDate = byDate.get(date) || { sessions: [], closed: false }
     const end =
       period.endDate && period.endDate !== date
         ? new Intl.DateTimeFormat('en-GB', {
@@ -232,23 +296,41 @@ export function formatSpecialHours(value) {
             timeZone: 'UTC'
           }).format(new Date(`${period.endDate}T00:00:00Z`))
         : ''
-    sameDate.push(
+    sameDate.sessions.push(
       period.isClosed
         ? 'Closed'
         : `${period.openTime}–${period.closeTime}${end ? ` (until ${end})` : ''}`
     )
+    sameDate.closed ||= period.isClosed
     byDate.set(date, sameDate)
   }
-  const exceptions = [...byDate].map(([date, sessions]) => {
+  const labelDate = (date) => {
     const [year, month, day] = date.split('-').map(Number)
-    const label = new Intl.DateTimeFormat('en-GB', {
+    return new Intl.DateTimeFormat('en-GB', {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
       timeZone: 'UTC'
     }).format(new Date(Date.UTC(year, month - 1, day)))
-    return `${label}: ${sessions.join(', ')}`
-  })
+  }
+  const entries = [...byDate]
+  const exceptions = []
+  for (let index = 0; index < entries.length; index++) {
+    const [date, details] = entries[index]
+    let lastDate = date
+    while (
+      details.closed &&
+      details.sessions.length === 1 &&
+      entries[index + 1]?.[1].closed &&
+      entries[index + 1][1].sessions.length === 1 &&
+      entries[index + 1][0] === nextDate(lastDate)
+    ) {
+      lastDate = entries[++index][0]
+    }
+    const label =
+      lastDate === date ? labelDate(date) : `${labelDate(date)} – ${labelDate(lastDate)}`
+    exceptions.push(`${label}: ${details.sessions.join(', ')}`)
+  }
   return [notes, ...exceptions].filter(Boolean).join('\n')
 }
 
@@ -313,7 +395,7 @@ export function evaluateSpecialHoursForDate(value, ukDateString, currentMinutes)
     if (!openNormalized || !closeNormalized) continue
     const startMin = toMinutes(openNormalized)
     const isOvernight = Boolean(period.endDate && period.endDate !== period.date)
-    const endMin = isOvernight ? 1440 : toMinutes(closeNormalized)
+    const endMin = isOvernight || closeNormalized === '00:00' ? 1440 : toMinutes(closeNormalized)
     if (startMin === null || endMin === null) continue
     const frame = {
       startTime: openNormalized,
